@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Ders_Sinav_Programi.Algorithm.Solution;
+using Ders_Sinav_Programi.Helpers;
 using Ders_Sinav_Programi.Services;
-using Ders_Sinav_Programi.Algorithm.Solution;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Ders_Sinav_Programi.Controllers
 {
@@ -9,35 +10,44 @@ namespace Ders_Sinav_Programi.Controllers
     public class ScheduleController : Controller
     {
         private readonly AlgorithmService _algorithmService = new AlgorithmService();
+        private readonly CurrentUserService _currentUser;
+        public ScheduleController(CurrentUserService currentUser)
+        {
+            _currentUser = currentUser;
+        }
 
-        // Sayfa ilk açıldığında (GET)
         public IActionResult Generate()
         {
-            // Fakülteleri, Bölümleri ve Dönemleri dropdown için çekebiliriz (Şimdilik basit tutuyoruz)
             return View();
         }
 
-        // Butona basıldığında (POST)
         [HttpPost]
         public IActionResult Generate(int bolumId, int donemId)
         {
+            if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+            {
+                bolumId = _currentUser.BolumId.Value;
+            }
+
             ViewBag.BolumId = bolumId;
             ViewBag.DonemId = donemId;
             ViewBag.Message = "Algoritma çalışıyor, lütfen bekleyin...";
 
-            // Algoritmayı çalıştır ve sonucu al
             ScheduleSolution result = _algorithmService.GenerateSchedule(bolumId, donemId);
 
             ViewBag.Hard = result.HardViolations;
             ViewBag.Soft = result.SoftCost;
-            ViewBag.Message = null; // İşlem bitti
+            ViewBag.Message = null;
 
             return View(result);
         }
 
-        // Programı Görüntüle Sayfası
         public IActionResult ViewSchedule(int bolumId = 1, int donemId = 1, int sinifDuzeyiId = 1)
         {
+            if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+            {
+                bolumId = _currentUser.BolumId.Value;
+            }
             var scheduleList = _algorithmService.GetScheduleFromDb(bolumId, donemId, sinifDuzeyiId);
 
             ViewBag.BolumId = bolumId;
