@@ -1,9 +1,11 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Ders_Sinav_Programi.Services;
 using Ders_Sinav_Programi.Algorithm.Solution;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ders_Sinav_Programi.Controllers
 {
+    [Authorize(Roles = "Dekan,BolumBaskani,BolumEditoru")]
     public class ScheduleController : Controller
     {
         private readonly AlgorithmService _algorithmService = new AlgorithmService();

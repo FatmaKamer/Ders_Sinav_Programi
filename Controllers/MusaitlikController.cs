@@ -4,10 +4,11 @@ using Microsoft.Data.SqlClient;
 using Ders_Sinav_Programi.Helpers;
 using Ders_Sinav_Programi.Models;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ders_Sinav_Programi.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Dekan,OgretimUyesi")]
     public class MusaitlikController : Controller
     {
         private readonly DbHelper _db;

@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using Ders_Sinav_Programi.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ders_Sinav_Programi.Controllers
 {
+    [Authorize]
     public class HomeController : Controller
     {
         private readonly ILogger<HomeController> _logger;

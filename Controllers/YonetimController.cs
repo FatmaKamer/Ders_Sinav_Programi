@@ -2,9 +2,11 @@
 using Microsoft.Data.SqlClient;
 using Ders_Sinav_Programi.Helpers;
 using Ders_Sinav_Programi.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ders_Sinav_Programi.Controllers
 {
+    [Authorize(Roles = "Dekan,BolumBaskani,BolumEditoru")]
     public class YonetimController : Controller
     {
         private readonly DbHelper _db;

@@ -6,9 +6,11 @@ using Microsoft.Data.SqlClient;
 using Ders_Sinav_Programi.Helpers;
 using Ders_Sinav_Programi.Models;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ders_Sinav_Programi.Controllers
 {
+    [Authorize]
     public class AccountController : Controller
     {
         private readonly DbHelper _db;
@@ -18,12 +20,14 @@ namespace Ders_Sinav_Programi.Controllers
             _db = db;
         }
 
+        [AllowAnonymous]
         [HttpGet]
         public IActionResult Login()
         {
             return View();
         }
 
+        [AllowAnonymous]
         [HttpPost]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
@@ -91,7 +95,7 @@ namespace Ders_Sinav_Programi.Controllers
 
             return RedirectToAction("Generate", "Schedule");
         }
-
+        [AllowAnonymous]
         [HttpGet]
         public IActionResult AccessDenied()
         {

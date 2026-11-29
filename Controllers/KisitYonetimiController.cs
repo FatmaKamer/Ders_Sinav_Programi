@@ -4,10 +4,11 @@ using Ders_Sinav_Programi.Models;
 using Ders_Sinav_Programi.Helpers;
 using System.Collections.Generic;
 using System;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Ders_Sinav_Programi.Controllers
 {
-    [Microsoft.AspNetCore.Authorization.Authorize]
+    [Authorize(Roles = "Dekan,BolumBaskani,BolumEditoru")]
     public class KisitYonetimiController : Controller
     {
         private readonly DbHelper _dbHelper;
