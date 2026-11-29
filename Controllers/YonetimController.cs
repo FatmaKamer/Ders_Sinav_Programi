@@ -10,9 +10,13 @@ namespace Ders_Sinav_Programi.Controllers
     public class YonetimController : Controller
     {
         private readonly DbHelper _db;
-        public YonetimController(DbHelper db) { _db = db; }
+        private readonly CurrentUserService _currentUser;
 
-        
+        public YonetimController(DbHelper db, CurrentUserService currentUser)
+        {
+            _db = db;
+            _currentUser = currentUser;
+        }
 
         public IActionResult DersEkle()
         {
@@ -26,15 +30,28 @@ namespace Ders_Sinav_Programi.Controllers
             using (var conn = _db.GetConnection())
             {
                 conn.Open();
-                // Fakülteler
-                using (var r = new SqlCommand("SELECT Fakulte_id, Fakulte_adi FROM Fakulte ORDER BY Fakulte_adi", conn).ExecuteReader())
-                    while (r.Read()) viewModel.Fakulteler.Add(new FakulteModel { Id = (int)r["Fakulte_id"], Ad = r["Fakulte_adi"].ToString() });
 
-                // Dönemler
+                int? kullaniciBolumId = _currentUser.BolumId;
+                string fakulteSorgu = "SELECT Fakulte_id, Fakulte_adi FROM Fakulte ORDER BY Fakulte_adi";
+                if (!_currentUser.IsDekan && kullaniciBolumId.HasValue)
+                {
+                    fakulteSorgu = @"SELECT f.Fakulte_id, f.Fakulte_adi FROM Fakulte f 
+                                     JOIN Bolum b ON f.Fakulte_id = b.Fakulte_id 
+                                     WHERE b.Bolum_id = @bId";
+                }
+
+                using (var cmd = new SqlCommand(fakulteSorgu, conn))
+                {
+                    if (!_currentUser.IsDekan && kullaniciBolumId.HasValue)
+                        cmd.Parameters.AddWithValue("@bId", kullaniciBolumId.Value);
+
+                    using (var r = cmd.ExecuteReader())
+                        while (r.Read()) viewModel.Fakulteler.Add(new FakulteModel { Id = (int)r["Fakulte_id"], Ad = r["Fakulte_adi"].ToString() });
+                }
+
                 using (var r = new SqlCommand("SELECT Akademik_donem_id, Yil, Donem FROM Akademik_Donem ORDER BY Yil DESC", conn).ExecuteReader())
                     while (r.Read()) viewModel.Donemler.Add(new AkademikDonemModel { Id = (int)r["Akademik_donem_id"], Yil = (int)r["Yil"], Donem = r["Donem"].ToString() });
 
-                // Sınıflar
                 using (var r = new SqlCommand("SELECT Sinif_duzeyi_id, Sinif_duzeyi_adi FROM Sinif_Duzeyi", conn).ExecuteReader())
                     while (r.Read()) viewModel.Siniflar.Add(new SinifDuzeyiModel { Id = (int)r["Sinif_duzeyi_id"], Ad = r["Sinif_duzeyi_adi"].ToString() });
             }
@@ -48,10 +65,22 @@ namespace Ders_Sinav_Programi.Controllers
             using (var conn = _db.GetConnection())
             {
                 conn.Open();
-                var cmd = new SqlCommand("SELECT Bolum_id, Bolum_adi FROM Bolum WHERE Fakulte_id = @fId", conn);
-                cmd.Parameters.AddWithValue("@fId", fakulteId);
-                using (var reader = cmd.ExecuteReader())
-                    while (reader.Read()) bolumler.Add(new BolumModel { Id = (int)reader["Bolum_id"], Ad = reader["Bolum_adi"].ToString() });
+
+                string query = "SELECT Bolum_id, Bolum_adi FROM Bolum WHERE Fakulte_id = @fId";
+                if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                {
+                    query += " AND Bolum_id = @bId";
+                }
+
+                using (var cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@fId", fakulteId);
+                    if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                        cmd.Parameters.AddWithValue("@bId", _currentUser.BolumId.Value);
+
+                    using (var reader = cmd.ExecuteReader())
+                        while (reader.Read()) bolumler.Add(new BolumModel { Id = (int)reader["Bolum_id"], Ad = reader["Bolum_adi"].ToString() });
+                }
             }
             return Json(bolumler);
         }
@@ -59,6 +88,11 @@ namespace Ders_Sinav_Programi.Controllers
         [HttpGet]
         public JsonResult GetDersler(int bolumId, int donemId, int sinifId)
         {
+            if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+            {
+                bolumId = _currentUser.BolumId.Value;
+            }
+
             var dersler = new List<object>();
             using (var conn = _db.GetConnection())
             {
@@ -100,6 +134,11 @@ namespace Ders_Sinav_Programi.Controllers
         {
             try
             {
+                if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                {
+                    model.BolumId = _currentUser.BolumId.Value;
+                }
+
                 using (var conn = _db.GetConnection())
                 {
                     conn.Open();
@@ -123,7 +162,6 @@ namespace Ders_Sinav_Programi.Controllers
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
         }
 
-        // --- SINAV EKLEME BÖLÜMÜ ---
 
         public IActionResult SinavEkle()
         {
@@ -138,19 +176,31 @@ namespace Ders_Sinav_Programi.Controllers
             using (var conn = _db.GetConnection())
             {
                 conn.Open();
-                // Fakülteler
-                using (var r = new SqlCommand("SELECT Fakulte_id, Fakulte_adi FROM Fakulte", conn).ExecuteReader())
-                    while (r.Read()) viewModel.Fakulteler.Add(new FakulteModel { Id = (int)r["Fakulte_id"], Ad = r["Fakulte_adi"].ToString() });
 
-                // Dönemler
+                int? kullaniciBolumId = _currentUser.BolumId;
+                string fakulteSorgu = "SELECT Fakulte_id, Fakulte_adi FROM Fakulte";
+                if (!_currentUser.IsDekan && kullaniciBolumId.HasValue)
+                {
+                    fakulteSorgu = @"SELECT f.Fakulte_id, f.Fakulte_adi FROM Fakulte f 
+                                     JOIN Bolum b ON f.Fakulte_id = b.Fakulte_id 
+                                     WHERE b.Bolum_id = @bId";
+                }
+
+                using (var cmd = new SqlCommand(fakulteSorgu, conn))
+                {
+                    if (!_currentUser.IsDekan && kullaniciBolumId.HasValue)
+                        cmd.Parameters.AddWithValue("@bId", kullaniciBolumId.Value);
+
+                    using (var r = cmd.ExecuteReader())
+                        while (r.Read()) viewModel.Fakulteler.Add(new FakulteModel { Id = (int)r["Fakulte_id"], Ad = r["Fakulte_adi"].ToString() });
+                }
+
                 using (var r = new SqlCommand("SELECT Akademik_donem_id, Yil, Donem FROM Akademik_Donem ORDER BY Yil DESC", conn).ExecuteReader())
                     while (r.Read()) viewModel.Donemler.Add(new AkademikDonemModel { Id = (int)r["Akademik_donem_id"], Yil = (int)r["Yil"], Donem = r["Donem"].ToString() });
 
-                // Sınıflar
                 using (var r = new SqlCommand("SELECT Sinif_duzeyi_id, Sinif_duzeyi_adi FROM Sinif_Duzeyi", conn).ExecuteReader())
                     while (r.Read()) viewModel.Siniflar.Add(new SinifDuzeyiModel { Id = (int)r["Sinif_duzeyi_id"], Ad = r["Sinif_duzeyi_adi"].ToString() });
 
-                // Sınav Tipleri (Senin tablona göre Sinif_tipi_id)
                 using (var r = new SqlCommand("SELECT Sinav_tipi_id, Sinav_tipi_adi FROM Sinav_Tipi", conn).ExecuteReader())
                     while (r.Read()) viewModel.SinavTipleri.Add(new SinavTipiModel { Id = (int)r["Sinav_tipi_id"], Ad = r["Sinav_tipi_adi"].ToString() });
             }
@@ -160,6 +210,11 @@ namespace Ders_Sinav_Programi.Controllers
         [HttpGet]
         public JsonResult GetDerslerByFilter(int bolumId, int donemId, int sinifId)
         {
+            if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+            {
+                bolumId = _currentUser.BolumId.Value;
+            }
+
             var dersler = new List<object>();
             using (var conn = _db.GetConnection())
             {
@@ -182,7 +237,19 @@ namespace Ders_Sinav_Programi.Controllers
                 using (var conn = _db.GetConnection())
                 {
                     conn.Open();
-                    
+
+                    if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                    {
+                        var kontrolCmd = new SqlCommand("SELECT COUNT(*) FROM Ders WHERE Ders_id = @dId AND Bolum_id = @bId", conn);
+                        kontrolCmd.Parameters.AddWithValue("@dId", model.DersId);
+                        kontrolCmd.Parameters.AddWithValue("@bId", _currentUser.BolumId.Value);
+                        int yetkiVarMi = (int)kontrolCmd.ExecuteScalar();
+                        if (yetkiVarMi == 0)
+                        {
+                            return Json(new { success = false, message = "Bu derse sınav ekleme yetkiniz yok." });
+                        }
+                    }
+
                     string query = @"INSERT INTO Sinav (Ders_id, Sinav_tipi_id, Sinav_suresi, Akademik_donem_id) 
                                      VALUES (@dId, @tId, @sure, @donemId)";
                     using (var cmd = new SqlCommand(query, conn))
@@ -210,6 +277,16 @@ namespace Ders_Sinav_Programi.Controllers
                 using (var conn = _db.GetConnection())
                 {
                     conn.Open();
+
+                    if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                    {
+                        var kontrolCmd = new SqlCommand("SELECT COUNT(*) FROM Ders WHERE Ders_id = @id AND Bolum_id = @bId", conn);
+                        kontrolCmd.Parameters.AddWithValue("@id", id);
+                        kontrolCmd.Parameters.AddWithValue("@bId", _currentUser.BolumId.Value);
+                        int yetkiVarMi = (int)kontrolCmd.ExecuteScalar();
+                        if (yetkiVarMi == 0) return Json(new { success = false, message = "Bu dersi silme yetkiniz yok." });
+                    }
+
                     using (var cmd = new SqlCommand("DELETE FROM Ders WHERE Ders_id = @id", conn))
                     {
                         cmd.Parameters.AddWithValue("@id", id);
@@ -224,6 +301,11 @@ namespace Ders_Sinav_Programi.Controllers
         [HttpGet]
         public JsonResult GetSinavlar(int bolumId, int donemId, int sinifId)
         {
+            if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+            {
+                bolumId = _currentUser.BolumId.Value;
+            }
+
             var liste = new List<object>();
             using (var conn = _db.GetConnection())
             {
@@ -253,6 +335,18 @@ namespace Ders_Sinav_Programi.Controllers
                 using (var conn = _db.GetConnection())
                 {
                     conn.Open();
+
+                    if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                    {
+                        var kontrolCmd = new SqlCommand(@"SELECT COUNT(*) FROM Sinav s 
+                                                          JOIN Ders d ON s.Ders_id = d.Ders_id 
+                                                          WHERE s.Sinav_id = @id AND d.Bolum_id = @bId", conn);
+                        kontrolCmd.Parameters.AddWithValue("@id", id);
+                        kontrolCmd.Parameters.AddWithValue("@bId", _currentUser.BolumId.Value);
+                        int yetkiVarMi = (int)kontrolCmd.ExecuteScalar();
+                        if (yetkiVarMi == 0) return Json(new { success = false, message = "Bu sınavı silme yetkiniz yok." });
+                    }
+
                     using (var cmd = new SqlCommand("DELETE FROM Sinav WHERE Sinav_id = @id", conn))
                     {
                         cmd.Parameters.AddWithValue("@id", id);
