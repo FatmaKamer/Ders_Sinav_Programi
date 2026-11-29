@@ -21,21 +21,22 @@ namespace Ders_Sinav_Programi.Services
             {
                 conn.Open();
 
-                // Dersleri ve Hoca bilgilerini (Ders_Ogretim_Uyesi üzerinden) çekiyoruz
+                // d.Sube_kodu eklendi. Projeksiyon_Gerekli_Mi ÇIKARILDI.
                 string query = @"
-                    SELECT 
-                        d.Ders_id, 
-                        d.Ders_kodu, 
-                        d.Ders_adi, 
-                        d.Haftalik_saat, 
-                        d.Ogrenci_sayisi, 
-                        d.Sinif_duzeyi_id,
-                        dou.Kullanici_id AS TeacherId,
-                        st.Sinif_tipi_adi
-                    FROM Ders d
-                    LEFT JOIN Ders_Ogretim_Uyesi dou ON d.Ders_id = dou.Ders_id
-                    LEFT JOIN Sinif_Tipi st ON d.Ders_tipi_id = st.Sinif_tipi_id
-                    WHERE d.Bolum_id = @BolumId AND d.Akademik_donem_id = @DonemId";
+            SELECT 
+                d.Ders_id, 
+                d.Ders_kodu, 
+                d.Ders_adi, 
+                d.Haftalik_saat, 
+                d.Ogrenci_sayisi, 
+                d.Sinif_duzeyi_id,
+                d.Sube_kodu,
+                dou.Kullanici_id AS TeacherId,
+                st.Sinif_tipi_adi
+            FROM Ders d
+            LEFT JOIN Ders_Ogretim_Uyesi dou ON d.Ders_id = dou.Ders_id
+            LEFT JOIN Sinif_Tipi st ON d.Ders_tipi_id = st.Sinif_tipi_id
+            WHERE d.Bolum_id = @BolumId AND d.Akademik_donem_id = @DonemId";
 
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
@@ -46,7 +47,6 @@ namespace Ders_Sinav_Programi.Services
                     {
                         while (reader.Read())
                         {
-                            // IsLab kontrolü: Ders tipi 'Bilgisayar Laboratuvarı' veya 'Elektronik Laboratuvarı' ise true
                             string sinifTipi = reader["Sinif_tipi_adi"]?.ToString() ?? "";
                             bool isLab = sinifTipi.Contains("Laboratuvar");
 
@@ -60,7 +60,9 @@ namespace Ders_Sinav_Programi.Services
                                 StudentGroupId = Convert.ToInt32(reader["Sinif_duzeyi_id"]),
                                 TeacherId = reader["TeacherId"] != DBNull.Value ? Convert.ToInt32(reader["TeacherId"]) : 1,
                                 IsLab = isLab,
-                                IsCompulsory = true // Şimdilik varsayılan
+                                IsCompulsory = true,
+
+                                SubeKodu = reader["Sube_kodu"] != DBNull.Value ? reader["Sube_kodu"].ToString() : "A"
                             };
                             courses.Add(course);
                         }
@@ -80,13 +82,15 @@ namespace Ders_Sinav_Programi.Services
                 conn.Open();
                 string query = @"
                     SELECT 
-                        s.Sinif_id, 
-                        s.Kapasite, 
-                        st.Sinif_tipi_adi,
-                        s.Blok,
-                        s.Kat
-                    FROM Sinif s
-                    LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
+    s.Sinif_id, 
+    s.Kapasite, 
+    st.Sinif_tipi_adi, 
+    s.Blok, 
+    s.Kat,
+    s.Projeksiyon_var_mi,  -- BU SATIR OLMALI
+    s.Bilgisayar_var_mi    -- BU SATIR OLMALI
+FROM Sinif s
+LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
 
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 using (SqlDataReader reader = cmd.ExecuteReader())
@@ -101,7 +105,9 @@ namespace Ders_Sinav_Programi.Services
                             Id = Convert.ToInt32(reader["Sinif_id"]),
                             Name = $"{reader["Blok"]}-{reader["Kat"]}-{reader["Sinif_id"]}",
                             Capacity = Convert.ToInt32(reader["Kapasite"]),
-                            IsLab = isLab
+                            IsLab = isLab,
+                            HasProjector = reader["Projeksiyon_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Projeksiyon_var_mi"]), // BU SATIR OLMALI
+                            HasComputer = reader["Bilgisayar_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Bilgisayar_var_mi"])    // BU SATIR OLMALI
                         };
                         rooms.Add(room);
                     }
@@ -185,6 +191,76 @@ namespace Ders_Sinav_Programi.Services
                 }
             }
             return activeConstraintCodes;
+        }
+
+
+        public static HashSet<string> GetTeacherUnavailabilityFromDb()
+        {
+            var unavailableSlots = new HashSet<string>();
+
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+                string query = "SELECT Kullanici_id, Gun, Zaman_dilimi_id FROM Musaitlik";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        int teacherId = Convert.ToInt32(reader["Kullanici_id"]);
+                        string gunMetni = reader["Gun"].ToString(); // Veritabanından metin olarak al
+                        int hour = Convert.ToInt32(reader["Zaman_dilimi_id"]);
+
+                        // GÜN METNİNİ SAYIYA ÇEVİRİYORUZ
+                        int day = 1;
+                        switch (gunMetni)
+                        {
+                            case "Pazartesi": day = 1; break;
+                            case "Salı": day = 2; break;
+                            case "Çarşamba": day = 3; break;
+                            case "Perşembe": day = 4; break;
+                            case "Cuma": day = 5; break;
+                            default:
+                                // Eğer veritabanına zaten sayı (1,2 vb.) olarak kaydedildiyse
+                                int.TryParse(gunMetni, out day);
+                                break;
+                        }
+
+                        // HashSet içine "2-4-5" (Hoca 2, Perşembe, 5. Saat) formatında ekliyoruz.
+                        unavailableSlots.Add($"{teacherId}-{day}-{hour}");
+                    }
+                }
+            }
+            return unavailableSlots;
+        }
+
+        // Kısıtların parametrelerini çekmek için (JSON string olarak)
+        public static Dictionary<string, string> GetConstraintParametersFromDb(int bolumId)
+        {
+            var parameters = new Dictionary<string, string>();
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+                string query = @"
+                    SELECT k.Kisit_Kodu, bk.Parametre_Degeri 
+                    FROM Bolum_Kisitlari bk
+                    INNER JOIN Kisit_Katalogu k ON bk.Kisit_id = k.Kisit_id
+                    WHERE bk.Bolum_id = @BolumId AND bk.Aktif_mi = 1 AND bk.Parametre_Degeri IS NOT NULL";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@BolumId", bolumId);
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            parameters[reader["Kisit_Kodu"].ToString()] = reader["Parametre_Degeri"].ToString();
+                        }
+                    }
+                }
+            }
+            return parameters;
         }
     }
 }

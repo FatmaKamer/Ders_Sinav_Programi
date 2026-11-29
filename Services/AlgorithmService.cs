@@ -17,7 +17,8 @@ namespace Ders_Sinav_Programi.Services
             var timeSlots = GetTimeSlots();
 
             var activeConstraints = AlgorithmDatabaseService.GetActiveConstraintsFromDb(bolumId);
-
+            var unavailableSlots = AlgorithmDatabaseService.GetTeacherUnavailabilityFromDb();
+            var constraintParams = AlgorithmDatabaseService.GetConstraintParametersFromDb(bolumId);
             Console.WriteLine("Algoritmanın Gördüğü Kısıtlar: " + string.Join(", ", activeConstraints));
 
             var mbo = new MboSolver
@@ -30,7 +31,7 @@ namespace Ders_Sinav_Programi.Services
                 CoolingRate = 0.99
             };
 
-            var finalSolution = mbo.Solve(courses, rooms, timeSlots, activeConstraints);
+            var finalSolution = mbo.Solve(courses, rooms, timeSlots, activeConstraints, unavailableSlots, constraintParams);
 
             if (finalSolution.HardViolations == 0)
             {
@@ -64,22 +65,26 @@ namespace Ders_Sinav_Programi.Services
             {
                 conn.Open();
 
-                string query = @"
-                    SELECT dp.Gun, dp.Zaman_dilimi_id, d.Ders_kodu, d.Ders_adi, 
-                           s.Sinif_id, st.Sinif_tipi_adi, s.Blok, s.Kat,
-                           k.Email AS HocaEmail
-                    FROM Ders_Programi dp
-                    INNER JOIN Ders d ON dp.Ders_id = d.Ders_id
-                    INNER JOIN Sinif s ON dp.Sinif_id = s.Sinif_id
-                    LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id
-                    LEFT JOIN Kullanici k ON dp.Kullanici_id = k.Kullanici_id
-                    WHERE d.Bolum_id = @BolumId AND dp.Akademik_donem_id = @DonemId AND d.Sinif_duzeyi_id = @SinifDuzeyiId";
+                string sinifFiltresi = sinifDuzeyiId > 0 ? " AND d.Sinif_duzeyi_id = @SinifDuzeyiId" : "";
+
+                string query = $@"
+            SELECT dp.Gun, dp.Zaman_dilimi_id, d.Ders_kodu, d.Ders_adi, d.Sinif_duzeyi_id,
+                   s.Sinif_id, st.Sinif_tipi_adi, s.Blok, s.Kat,
+                   k.Email AS HocaEmail
+            FROM Ders_Programi dp
+            INNER JOIN Ders d ON dp.Ders_id = d.Ders_id
+            INNER JOIN Sinif s ON dp.Sinif_id = s.Sinif_id
+            LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id
+            LEFT JOIN Kullanici k ON dp.Kullanici_id = k.Kullanici_id
+            WHERE d.Bolum_id = @BolumId AND dp.Akademik_donem_id = @DonemId
+            {sinifFiltresi}";
 
                 using (Microsoft.Data.SqlClient.SqlCommand cmd = new Microsoft.Data.SqlClient.SqlCommand(query, conn))
                 {
                     cmd.Parameters.AddWithValue("@BolumId", bolumId);
                     cmd.Parameters.AddWithValue("@DonemId", donemId);
-                    cmd.Parameters.AddWithValue("@SinifDuzeyiId", sinifDuzeyiId);
+                    if (sinifDuzeyiId > 0)
+                        cmd.Parameters.AddWithValue("@SinifDuzeyiId", sinifDuzeyiId);
 
                     using (var reader = cmd.ExecuteReader())
                     {
@@ -92,7 +97,8 @@ namespace Ders_Sinav_Programi.Services
                                 DersKodu = reader["Ders_kodu"].ToString(),
                                 DersAdi = reader["Ders_adi"].ToString(),
                                 SinifAdi = $"{reader["Blok"]} - {reader["Kat"]} ({reader["Sinif_tipi_adi"]})",
-                                HocaAdi = reader["HocaEmail"]?.ToString() ?? "Atanmadı"
+                                HocaAdi = reader["HocaEmail"]?.ToString() ?? "Atanmadı",
+                                SinifDuzeyiId = Convert.ToInt32(reader["Sinif_duzeyi_id"])
                             });
                         }
                     }

@@ -144,13 +144,11 @@
             }
         }
 
-        // 2. FİLTRELERE GÖRE DERSLERİ TABLOYA DÖK
         function dersleriListele() {
             var bolumId = $("#ddlBolum").val();
             var donemId = $("#ddlDonem").val();
             var sinifId = $("#ddlSinif").val();
 
-            // Eğer temel filtreler seçiliyse listeleme yap
             if (bolumId && donemId && sinifId) {
                 $.ajax({
                     url: '/Yonetim/GetDersler',
@@ -209,8 +207,7 @@
                 success: function (res) {
                     if (res.success) {
                         alert("Ders başarıyla eklendi!");
-                        dersleriListele(); // Listeyi güncelle
-                        // Formu kısmen temizle (Bölüm/Dönem kalsın ki ardı ardına ders eklenebilsin)
+                        dersleriListele();
                         $("#txtDersKodu, #txtDersAdi, #txtKredi, #txtSaat").val("");
                     }
                 }

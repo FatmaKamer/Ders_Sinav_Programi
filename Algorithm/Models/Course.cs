@@ -11,5 +11,6 @@
         public int StudentCount { get; set; }          // Ogrenci_sayisi
         public bool IsLab { get; set; }                // Sinif_tipi_id == Lab mı?
         public bool IsCompulsory { get; set; }         // Zorunlu_mu
+        public string SubeKodu { get; set; }
     }
 }

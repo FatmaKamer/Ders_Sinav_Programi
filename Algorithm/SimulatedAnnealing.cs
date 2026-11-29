@@ -15,11 +15,11 @@ namespace Ders_Sinav_Programi.Algorithm
         public double CoolingRate { get; set; } = 0.999;
         public int MaxIterations { get; set; } = 10000;
 
-        public ScheduleSolution Solve(List<Course> courses, List<Room> rooms, List<TimeSlot> timeSlots, List<string> activeConstraints)
+        public ScheduleSolution Solve(List<Course> courses, List<Room> rooms, List<TimeSlot> timeSlots, List<string> activeConstraints, HashSet<string> unavailableSlots, Dictionary<string, string> constraintParams)
         {
             // 1. Rastgele bir başlangıç çözümü üret
             var currentSolution = InitialSolutionGenerator.Generate(courses, rooms, timeSlots);
-            FitnessCalculator.Evaluate(currentSolution, courses, rooms, activeConstraints);
+            FitnessCalculator.Evaluate(currentSolution, courses, rooms, activeConstraints, unavailableSlots, constraintParams);
 
             // En iyi çözümü hafızada tut (çünkü SA bazen kötüye gidebilir)
             var bestSolution = currentSolution.Clone();
@@ -32,7 +32,7 @@ namespace Ders_Sinav_Programi.Algorithm
             {
                 // 2.1. Komşu çözüm üret ve değerlendir
                 var neighbor = NeighborhoodOperators.GenerateNeighbor(currentSolution, courses, rooms, timeSlots);
-                FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints);
+                FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints, unavailableSlots, constraintParams);
 
                 // 2.2. Fitness Farkını Hesapla (Lexicographic Kural)
                 // Hard kısıtlar her zaman önceliklidir! (Hocanın dökümanı Bölüm 7.2)

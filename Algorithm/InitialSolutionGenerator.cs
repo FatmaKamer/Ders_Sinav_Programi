@@ -13,49 +13,89 @@ namespace Ders_Sinav_Programi.Algorithm
         public static ScheduleSolution Generate(List<Course> courses, List<Room> rooms, List<TimeSlot> timeSlots)
         {
             var solution = new ScheduleSolution();
+            var random = new Random();
+
+            // Aynı dersin (şube dahil) aynı saatlere denk gelmemesi için dolu slotları takip edelim.
+            // Key: "CourseId-Day-StartHour" -> (Aynı dersin başka bloğu buraya konulmasın)
+            var assignedSlots = new HashSet<string>();
 
             foreach (var course in courses)
             {
                 // Dersin tipine uygun derslikleri bul (Lab mı Normal mi?)
                 var suitableRooms = rooms.Where(r => r.IsLab == course.IsLab).ToList();
-                if (suitableRooms.Count == 0) suitableRooms = rooms; // Fallback (eğer uygun oda yoksa hepsinden seç)
+                if (suitableRooms.Count == 0) suitableRooms = rooms;
 
-                // 1. BLOK (Tüm dersler için 1. blok var)
-                // 2 veya 3 saatlikse tek blok, 4 saatlikse 1. yarısı (2 saat)
+                // 1. BLOK
                 int block1Duration = course.WeeklyHours >= 4 ? 2 : course.WeeklyHours;
 
-                var (day1, startHour1) = GetRandomValidTimeSlot(timeSlots, block1Duration);
-                var room1 = suitableRooms[_random.Next(suitableRooms.Count)];
+                int day1, startHour1;
+                bool isValid = false;
+                int attempts = 0;
 
-                solution.Entries.Add(new ScheduleEntry
+                // Çakışma olmayan bir yer bulana kadar dene
+                do
                 {
-                    CourseId = course.Id,
-                    RoomId = room1.Id,
-                    Day = day1,
-                    StartHour = startHour1,
-                    Duration = block1Duration
-                });
+                    var (d, s) = GetRandomValidTimeSlot(timeSlots, block1Duration);
+                    day1 = d;
+                    startHour1 = s;
 
-                // 2. BLOK (Sadece 4 saatlik dersler için)
+                    // Bu saat diliminde aynı derse ait başka bir blok var mı?
+                    bool hasConflict = false;
+                    for (int i = 0; i < block1Duration; i++)
+                    {
+                        if (assignedSlots.Contains($"{course.Code}-{day1}-{startHour1 + i}"))
+                        {
+                            hasConflict = true; break;
+                        }
+                    }
+
+                    if (!hasConflict) isValid = true;
+                    attempts++;
+                } while (!isValid && attempts < 100);
+
+                // Yerleştir ve işaretle
+                var room1 = suitableRooms[random.Next(suitableRooms.Count)];
+                solution.Entries.Add(new ScheduleEntry { CourseId = course.Id, RoomId = room1.Id, Day = day1, StartHour = startHour1, Duration = block1Duration });
+
+                for (int i = 0; i < block1Duration; i++)
+                    assignedSlots.Add($"{course.Code}-{day1}-{startHour1 + i}");
+
+                // 2. BLOK (4 saatlikler için)
                 if (course.WeeklyHours == 4)
                 {
                     int day2, startHour2;
-                    // 4 saatlik derslerin 2. bloğu FARKLI bir günde olmalı
+                    isValid = false;
+                    attempts = 0;
+
                     do
                     {
-                        (day2, startHour2) = GetRandomValidTimeSlot(timeSlots, 2);
-                    } while (day1 == day2);
+                        var (d, s) = GetRandomValidTimeSlot(timeSlots, 2);
+                        day2 = d;
+                        startHour2 = s;
 
-                    var room2 = suitableRooms[_random.Next(suitableRooms.Count)];
+                        bool hasConflict = false;
+                        // 4 saatlik derslerin 2. bloğu FARKLI bir günde olmalı
+                        if (day2 == day1) { hasConflict = true; }
+                        else
+                        {
+                            for (int i = 0; i < 2; i++)
+                            {
+                                if (assignedSlots.Contains($"{course.Code}-{day2}-{startHour2 + i}"))
+                                {
+                                    hasConflict = true; break;
+                                }
+                            }
+                        }
 
-                    solution.Entries.Add(new ScheduleEntry
-                    {
-                        CourseId = course.Id,
-                        RoomId = room2.Id,
-                        Day = day2,
-                        StartHour = startHour2,
-                        Duration = 2
-                    });
+                        if (!hasConflict) isValid = true;
+                        attempts++;
+                    } while (!isValid && attempts < 100);
+
+                    var room2 = suitableRooms[random.Next(suitableRooms.Count)];
+                    solution.Entries.Add(new ScheduleEntry { CourseId = course.Id, RoomId = room2.Id, Day = day2, StartHour = startHour2, Duration = 2 });
+
+                    for (int i = 0; i < 2; i++)
+                        assignedSlots.Add($"{course.Code}-{day2}-{startHour2 + i}");
                 }
             }
 

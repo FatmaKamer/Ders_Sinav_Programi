@@ -8,5 +8,6 @@
         public string DersAdi { get; set; }
         public string SinifAdi { get; set; }
         public string HocaAdi { get; set; }
+        public int SinifDuzeyiId { get; set; }
     }
 }

@@ -4,7 +4,8 @@
     ViewData["Title"] = "Haftalık Ders Programı";
     <div class="mb-3">
         <label class="text-light fw-bold me-2">Sınıf Seçin:</label>
-        <select id="ddlSinifDuzeyi" class="form-select bg-dark text-light border-secondary d-inline-block" style="width: 200px;" onchange="sinifDegistir()">
+        <select id="ddlSinifDuzeyi" class="form-select bg-dark text-light border-secondary d-inline-block" style="width: 220px;" onchange="sinifDegistir()">
+            <option value="0" selected="@(ViewBag.SinifDuzeyiId == 0)">Tümü (Tüm Sınıflar)</option>
             <option value="1" selected="@(ViewBag.SinifDuzeyiId == 1)">1. Sınıf</option>
             <option value="2" selected="@(ViewBag.SinifDuzeyiId == 2)">2. Sınıf</option>
             <option value="3" selected="@(ViewBag.SinifDuzeyiId == 3)">3. Sınıf</option>
@@ -13,8 +14,15 @@
     </div>
 
     string[] gunler = { "", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma" };
-
     string[] saatler = { "", "08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00" };
+
+    var sinifRenkleri = new Dictionary<int, string>
+    {
+        { 1, "#3498db" }, // Mavi
+        { 2, "#2ecc71" }, // Yeşil
+        { 3, "#f39c12" }, // Turuncu
+        { 4, "#9b59b6" }  // Mor
+    };
 }
 
 <div class="container-fluid p-4">
@@ -27,47 +35,104 @@
         </div>
     </div>
 
-    <div class="table-responsive shadow-lg" style="border-radius: 12px; border: 1px solid #444; background-color: #2a2424;">
-        <table class="table table-bordered border-secondary text-center align-middle m-0" style="color: #eee; table-layout: fixed;">
-            <thead>
-                <tr style="background-color: #333; color: white;">
-                    <th style="width: 100px;">Saat</th>
-                    @for (int i = 1; i <= 5; i++)
-                    {
-                        <th>@gunler[i]</th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @for (int saat = 1; saat <= 8; saat++)
-                {
-                    <tr>
-                        <td class="fw-bold" style="background-color: rgba(255,255,255,0.05);">@saatler[saat]</td>
-
-                        @for (int gun = 1; gun <= 5; gun++)
+    @if (ViewBag.SinifDuzeyiId == 0)
+    {
+        // ===== TÜM SINIFLAR: TEK TABLO, PDF DÜZENİ =====
+        <div class="table-responsive shadow-lg" style="border-radius: 12px; border: 1px solid #444; background-color: #2a2424;">
+            <table class="table table-bordered border-secondary text-center align-middle m-0" style="color: #eee; table-layout: fixed;">
+                <thead>
+                    <tr style="background-color: #333; color: white;">
+                        <th style="width: 70px;">Gün</th>
+                        <th style="width: 80px;">Saat</th>
+                        @for (int s = 1; s <= 4; s++)
                         {
-                            var dersler = Model.Where(x => x.Gun == gun && x.Saat == saat).ToList();
-
-                            <td style="height: 80px; padding: 5px; vertical-align: top;">
-                                @if (dersler.Any())
-                                {
-                                    foreach (var ders in dersler)
-                                    {
-                                        <div class="p-2 mb-1 rounded" style="background-color: rgba(181, 37, 37, 0.15); border-left: 3px solid var(--accent-red); text-align: left;">
-                                            <div class="fw-bold" style="font-size: 0.85rem; color: #ff6b6b;">@ders.DersKodu</div>
-                                            <div style="font-size: 0.75rem; color: #ccc;">@ders.DersAdi</div>
-                                            <div style="font-size: 0.7rem; color: #aaa;"><i class="bi bi-person-fill"></i> @ders.HocaAdi</div> <!-- YENİ -->
-                                            <div style="font-size: 0.7rem; color: #888;"><i class="bi bi-geo-alt-fill"></i> @ders.SinifAdi</div>
-                                        </div>
-                                    }
-                                }
-                            </td>
+                            <th style="color: @sinifRenkleri[s]; border-bottom: 3px solid @sinifRenkleri[s];">
+                                @s. Sınıf
+                            </th>
                         }
                     </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @for (int gun = 1; gun <= 5; gun++)
+                    {
+                        for (int saat = 1; saat <= 8; saat++)
+                        {
+                            <tr>
+                                @if (saat == 1)
+                                {
+                                    <td rowspan="8" class="fw-bold align-middle" style="background-color: rgba(181,37,37,0.18); writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.85rem; letter-spacing: 1px;">
+                                        @gunler[gun]
+                                    </td>
+                                }
+                                <td class="fw-bold" style="background-color: rgba(255,255,255,0.05); font-size: 0.78rem;">@saatler[saat]</td>
+
+                                @for (int sinif = 1; sinif <= 4; sinif++)
+                                {
+                                    var hucreDersleri = Model.Where(x => x.Gun == gun && x.Saat == saat && x.SinifDuzeyiId == sinif).ToList();
+                                    <td style="height: 65px; padding: 4px; vertical-align: top;">
+                                        @if (hucreDersleri.Any())
+                                        {
+                                            foreach (var ders in hucreDersleri)
+                                            {
+                                                <div class="p-1 mb-1 rounded" style="background-color: rgba(255,255,255,0.04); border-left: 2px solid @sinifRenkleri[sinif]; text-align: left;">
+                                                    <div class="fw-bold" style="font-size: 0.7rem; color: @sinifRenkleri[sinif];">@ders.DersKodu</div>
+                                                    <div style="font-size: 0.62rem; color: #bbb;">@ders.DersAdi</div>
+                                                    <div style="font-size: 0.6rem; color: #888;"><i class="bi bi-geo-alt-fill"></i> @ders.SinifAdi</div>
+                                                </div>
+                                            }
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        // ===== TEK SINIF: eski görünüm (gün × saat) =====
+        <div class="table-responsive shadow-lg" style="border-radius: 12px; border: 1px solid #444; background-color: #2a2424;">
+            <table class="table table-bordered border-secondary text-center align-middle m-0" style="color: #eee; table-layout: fixed;">
+                <thead>
+                    <tr style="background-color: #333; color: white;">
+                        <th style="width: 100px;">Saat</th>
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            <th>@gunler[i]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int saat = 1; saat <= 8; saat++)
+                    {
+                        <tr>
+                            <td class="fw-bold" style="background-color: rgba(255,255,255,0.05);">@saatler[saat]</td>
+                            @for (int gun = 1; gun <= 5; gun++)
+                            {
+                                var dersler = Model.Where(x => x.Gun == gun && x.Saat == saat).ToList();
+                                <td style="height: 80px; padding: 5px; vertical-align: top;">
+                                    @if (dersler.Any())
+                                    {
+                                        foreach (var ders in dersler)
+                                        {
+                                            <div class="p-2 mb-1 rounded" style="background-color: rgba(181, 37, 37, 0.15); border-left: 3px solid var(--accent-red); text-align: left;">
+                                                <div class="fw-bold" style="font-size: 0.85rem; color: #ff6b6b;">@ders.DersKodu</div>
+                                                <div style="font-size: 0.75rem; color: #ccc;">@ders.DersAdi</div>
+                                                <div style="font-size: 0.7rem; color: #aaa;"><i class="bi bi-person-fill"></i> @ders.HocaAdi</div>
+                                                <div style="font-size: 0.7rem; color: #888;"><i class="bi bi-geo-alt-fill"></i> @ders.SinifAdi</div>
+                                            </div>
+                                        }
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 
     <div class="mt-4">
         <a asp-action="Generate" class="btn btn-outline-light">Geri Dön</a>
