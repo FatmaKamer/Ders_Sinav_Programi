@@ -13,6 +13,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Ders_Sinav_Programi.Helpers.DbHelper>();
+builder.Services.AddScoped<Ders_Sinav_Programi.Helpers.CurrentUserService>();
 
 var app = builder.Build();
 
