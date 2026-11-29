@@ -27,21 +27,19 @@ namespace Ders_Sinav_Programi.Controllers
         [HttpPost]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
-            if (!ModelState.IsValid)
-                return View(model);
+            if (!ModelState.IsValid) return View(model);
 
             using var conn = _db.GetConnection();
             conn.Open();
 
             var query = @"
-                SELECT k.Kullanici_id, k.Email, k.Sifre_hash, k.Aktif_mi, r.Rol_adi
-                FROM Kullanici k
-                INNER JOIN Roller r ON k.Rol_id = r.Rol_id
-                WHERE k.Email = @Email";
+        SELECT k.Kullanici_id, k.Email, k.Sifre_hash, k.Aktif_mi, k.Bolum_id, r.Rol_adi
+        FROM Kullanici k
+        INNER JOIN Roller r ON k.Rol_id = r.Rol_id
+        WHERE k.Email = @Email";
 
             using var cmd = new SqlCommand(query, conn);
             cmd.Parameters.AddWithValue("@Email", model.Email);
-
             using var reader = cmd.ExecuteReader();
 
             if (!reader.Read())
@@ -53,30 +51,29 @@ namespace Ders_Sinav_Programi.Controllers
             bool aktifMi = reader.GetBoolean(reader.GetOrdinal("Aktif_mi"));
             if (!aktifMi)
             {
-                TempData["LoginError"] = "Hesabınız aktif değil. Lütfen yönetici ile iletişime geçin.";
+                TempData["LoginError"] = "Hesabınız aktif değil.";
                 return View(model);
             }
 
             string sifreHash = reader.GetString(reader.GetOrdinal("Sifre_hash"));
-            string rolAdi = reader.GetString(reader.GetOrdinal("Rol_adi"));
-            int kullaniciId = reader.GetInt32(reader.GetOrdinal("Kullanici_id"));
-
-            
-            bool sifreDogruMu = BCrypt.Net.BCrypt.Verify(model.Password, sifreHash);
-
-            if (!sifreDogruMu)
+            if (!BCrypt.Net.BCrypt.Verify(model.Password, sifreHash))
             {
                 TempData["LoginError"] = "E-posta veya şifre hatalı.";
                 return View(model);
             }
 
-            
+            string rolAdi = reader.GetString(reader.GetOrdinal("Rol_adi"));
+            int kullaniciId = reader.GetInt32(reader.GetOrdinal("Kullanici_id"));
+
+            int? bolumId = reader["Bolum_id"] != DBNull.Value ? Convert.ToInt32(reader["Bolum_id"]) : (int?)null;
+
             var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.Email, model.Email),
-                new Claim(ClaimTypes.Role, rolAdi),
-                new Claim(ClaimTypes.NameIdentifier, kullaniciId.ToString())
-            };
+    {
+        new Claim(ClaimTypes.Email, model.Email),
+        new Claim(ClaimTypes.Role, rolAdi),
+        new Claim(ClaimTypes.NameIdentifier, kullaniciId.ToString()),
+        new Claim("BolumId", bolumId?.ToString() ?? "")
+    };
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var principal = new ClaimsPrincipal(identity);
@@ -87,7 +84,18 @@ namespace Ders_Sinav_Programi.Controllers
                 new AuthenticationProperties { IsPersistent = model.RememberMe }
             );
 
-            return RedirectToAction("Index", "Musaitlik");
+            if (rolAdi == "OgretimUyesi")
+            {
+                return RedirectToAction("Index", "Musaitlik");
+            }
+
+            return RedirectToAction("Generate", "Schedule");
+        }
+
+        [HttpGet]
+        public IActionResult AccessDenied()
+        {
+            return View();
         }
 
         public async Task<IActionResult> Logout()
