@@ -12,10 +12,12 @@ namespace Ders_Sinav_Programi.Controllers
     public class KisitYonetimiController : Controller
     {
         private readonly DbHelper _dbHelper;
+        private readonly CurrentUserService _currentUser;
 
-        public KisitYonetimiController(DbHelper dbHelper)
+        public KisitYonetimiController(DbHelper dbHelper, CurrentUserService currentUser)
         {
             _dbHelper = dbHelper;
+            _currentUser = currentUser;
         }
 
         public IActionResult Index()
@@ -31,16 +33,28 @@ namespace Ders_Sinav_Programi.Controllers
                 conn.Open();
 
                 string queryFakulte = "SELECT Fakulte_id, Fakulte_adi FROM Fakulte";
-                using (SqlCommand cmdFakulte = new SqlCommand(queryFakulte, conn))
-                using (SqlDataReader reader = cmdFakulte.ExecuteReader())
+                if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
                 {
-                    while (reader.Read())
+                    queryFakulte = @"SELECT f.Fakulte_id, f.Fakulte_adi FROM Fakulte f 
+                                     JOIN Bolum b ON f.Fakulte_id = b.Fakulte_id 
+                                     WHERE b.Bolum_id = @bId";
+                }
+
+                using (SqlCommand cmdFakulte = new SqlCommand(queryFakulte, conn))
+                {
+                    if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                        cmdFakulte.Parameters.AddWithValue("@bId", _currentUser.BolumId.Value);
+
+                    using (SqlDataReader reader = cmdFakulte.ExecuteReader())
                     {
-                        viewModel.Fakulteler.Add(new FakulteModel
+                        while (reader.Read())
                         {
-                            Id = Convert.ToInt32(reader["Fakulte_id"]),
-                            Ad = reader["Fakulte_adi"].ToString()
-                        });
+                            viewModel.Fakulteler.Add(new FakulteModel
+                            {
+                                Id = Convert.ToInt32(reader["Fakulte_id"]),
+                                Ad = reader["Fakulte_adi"].ToString()
+                            });
+                        }
                     }
                 }
 
@@ -72,6 +86,11 @@ namespace Ders_Sinav_Programi.Controllers
         [HttpGet]
         public IActionResult GetBolumKisitlari(int bolumId)
         {
+            if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+            {
+                bolumId = _currentUser.BolumId.Value;
+            }
+
             var kisitlar = new List<object>();
 
             using (SqlConnection conn = _dbHelper.GetConnection())
@@ -131,6 +150,11 @@ namespace Ders_Sinav_Programi.Controllers
         {
             try
             {
+                if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                {
+                    model.Bolum_id = _currentUser.BolumId.Value;
+                }
+
                 using (SqlConnection conn = _dbHelper.GetConnection())
                 {
                     conn.Open();
@@ -178,6 +202,16 @@ namespace Ders_Sinav_Programi.Controllers
             using (SqlConnection conn = _dbHelper.GetConnection())
             {
                 conn.Open();
+
+                if (!_currentUser.IsDekan && _currentUser.BolumId.HasValue)
+                {
+                    var kontrolCmd = new SqlCommand("SELECT COUNT(1) FROM Bolum_Kisitlari WHERE Id = @id AND Bolum_id = @bId", conn);
+                    kontrolCmd.Parameters.AddWithValue("@id", id);
+                    kontrolCmd.Parameters.AddWithValue("@bId", _currentUser.BolumId.Value);
+                    int yetkiVarMi = Convert.ToInt32(kontrolCmd.ExecuteScalar());
+                    if (yetkiVarMi == 0) return Json(new { success = false, message = "Bu kısıtı silme yetkiniz yok." });
+                }
+
                 string query = "DELETE FROM Bolum_Kisitlari WHERE Id = @id";
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
