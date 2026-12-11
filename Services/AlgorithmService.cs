@@ -19,6 +19,8 @@ namespace Ders_Sinav_Programi.Services
             var activeConstraints = AlgorithmDatabaseService.GetActiveConstraintsFromDb(bolumId);
             var unavailableSlots = AlgorithmDatabaseService.GetTeacherUnavailabilityFromDb();
             var constraintParams = AlgorithmDatabaseService.GetConstraintParametersFromDb(bolumId);
+            var teacherWeights = AlgorithmDatabaseService.GetTeacherWeightsFromDb();
+
             Console.WriteLine("Algoritmanın Gördüğü Kısıtlar: " + string.Join(", ", activeConstraints));
 
             var mbo = new MboSolver
@@ -31,7 +33,7 @@ namespace Ders_Sinav_Programi.Services
                 CoolingRate = 0.99
             };
 
-            var finalSolution = mbo.Solve(courses, rooms, timeSlots, activeConstraints, unavailableSlots, constraintParams);
+            var finalSolution = mbo.Solve(courses, rooms, timeSlots, activeConstraints, unavailableSlots, constraintParams, teacherWeights);
 
             if (finalSolution.HardViolations == 0)
             {

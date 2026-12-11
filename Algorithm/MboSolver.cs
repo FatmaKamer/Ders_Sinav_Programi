@@ -20,7 +20,7 @@ namespace Ders_Sinav_Programi.Algorithm
 
         private Random _random = new Random();
 
-        public ScheduleSolution Solve(List<Course> courses, List<Room> rooms, List<TimeSlot> timeSlots, List<string> activeConstraints, HashSet<string> unavailableSlots,Dictionary<string, string> constraintParams)
+        public ScheduleSolution Solve(List<Course> courses, List<Room> rooms, List<TimeSlot> timeSlots, List<string> activeConstraints, HashSet<string> unavailableSlots,Dictionary<string, string> constraintParams, Dictionary<int, (int Agirlik, bool Hard)> teacherWeights)
         {
             Console.WriteLine("MBO + SA Hibrit Algoritması Başlıyor...");
 
@@ -28,7 +28,7 @@ namespace Ders_Sinav_Programi.Algorithm
             for (int i = 0; i < PopulationSize; i++)
             {
                 var bird = InitialSolutionGenerator.Generate(courses, rooms, timeSlots);
-                FitnessCalculator.Evaluate(bird, courses, rooms, activeConstraints, unavailableSlots, constraintParams);
+                FitnessCalculator.Evaluate(bird, courses, rooms, activeConstraints, unavailableSlots, constraintParams, teacherWeights);
                 population.Add(bird);
             }
 
@@ -46,7 +46,7 @@ namespace Ders_Sinav_Programi.Algorithm
                 for (int k = 0; k < NeighborsPerBird; k++)
                 {
                     var neighbor = NeighborhoodOperators.GenerateNeighbor(population[0], courses, rooms, timeSlots);
-                    FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints, unavailableSlots, constraintParams);
+                    FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints, unavailableSlots, constraintParams, teacherWeights);
                     leaderSharedNeighbors.Add(neighbor);
                 }
 
@@ -71,7 +71,7 @@ namespace Ders_Sinav_Programi.Algorithm
                     for (int k = SharedNeighbors; k < NeighborsPerBird; k++)
                     {
                         var neighbor = NeighborhoodOperators.GenerateNeighbor(population[i], courses, rooms, timeSlots);
-                        FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints, unavailableSlots, constraintParams);
+                        FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints, unavailableSlots, constraintParams, teacherWeights);
                         candidates.Add(neighbor);
                     }
 

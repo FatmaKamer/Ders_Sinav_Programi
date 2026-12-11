@@ -14,10 +14,10 @@ namespace Ders_Sinav_Programi.Algorithm
         public double CoolingRate { get; set; } = 0.999;
         public int MaxIterations { get; set; } = 10000;
 
-        public ScheduleSolution Solve(List<Course> courses, List<Room> rooms, List<TimeSlot> timeSlots, List<string> activeConstraints, HashSet<string> unavailableSlots, Dictionary<string, string> constraintParams)
+        public ScheduleSolution Solve(List<Course> courses, List<Room> rooms, List<TimeSlot> timeSlots, List<string> activeConstraints, HashSet<string> unavailableSlots, Dictionary<string, string> constraintParams, Dictionary<int, (int Agirlik, bool Hard)> teacherWeights)
         {
             var currentSolution = InitialSolutionGenerator.Generate(courses, rooms, timeSlots);
-            FitnessCalculator.Evaluate(currentSolution, courses, rooms, activeConstraints, unavailableSlots, constraintParams);
+            FitnessCalculator.Evaluate(currentSolution, courses, rooms, activeConstraints, unavailableSlots, constraintParams, teacherWeights);
 
             var bestSolution = currentSolution.Clone();
             double currentTemperature = InitialTemperature;
@@ -28,7 +28,7 @@ namespace Ders_Sinav_Programi.Algorithm
             {
 
                 var neighbor = NeighborhoodOperators.GenerateNeighbor(currentSolution, courses, rooms, timeSlots);
-                FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints, unavailableSlots, constraintParams);
+                FitnessCalculator.Evaluate(neighbor, courses, rooms, activeConstraints, unavailableSlots, constraintParams, teacherWeights);
 
 
                 int deltaHard = neighbor.HardViolations - currentSolution.HardViolations;
