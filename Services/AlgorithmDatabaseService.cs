@@ -8,11 +8,11 @@ namespace Ders_Sinav_Programi.Services
 {
     public static class AlgorithmDatabaseService
     {
-        // Bağlantı Cümlesi (appsettings.json'dan aldık)
+        
         private static readonly string ConnectionString =
             "Server=localhost\\SQLEXPRESS;Database=dersprogrami;Trusted_Connection=True;TrustServerCertificate=True;";
 
-        // 1. Dersleri Veritabanından Çek
+        
         public static List<Course> GetCoursesFromDb(int bolumId, int akademikDonemId)
         {
             var courses = new List<Course>();
@@ -21,7 +21,6 @@ namespace Ders_Sinav_Programi.Services
             {
                 conn.Open();
 
-                // d.Sube_kodu eklendi. Projeksiyon_Gerekli_Mi ÇIKARILDI.
                 string query = @"
             SELECT 
                 d.Ders_id, 
@@ -72,7 +71,6 @@ namespace Ders_Sinav_Programi.Services
             return courses;
         }
 
-        // 2. Derslikleri Veritabanından Çek
         public static List<Room> GetRoomsFromDb()
         {
             var rooms = new List<Room>();
@@ -116,14 +114,12 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
             return rooms;
         }
 
-        // 3. Bulunan Programı Veritabanına Kaydet
         public static void SaveScheduleToDb(ScheduleSolution solution, List<Course> courses, int akademikDonemId)
         {
             using (SqlConnection conn = new SqlConnection(ConnectionString))
             {
                 conn.Open();
 
-                // Önce o dönem için eski kayıtları temizleyelim (üst üste eklenmesin)
                 string deleteQuery = "DELETE FROM Ders_Programi WHERE Akademik_donem_id = @DonemId";
                 using (SqlCommand deleteCmd = new SqlCommand(deleteQuery, conn))
                 {
@@ -131,7 +127,6 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                     deleteCmd.ExecuteNonQuery();
                 }
 
-                // Şimdi yeni çözümü kaydedelim
                 string insertQuery = @"
                     INSERT INTO Ders_Programi (Ders_id, Kullanici_id, Sinif_id, Gun, Zaman_dilimi_id, Akademik_donem_id)
                     VALUES (@DersId, @KullaniciId, @SinifId, @Gun, @ZamanDilimiId, @DonemId)";
@@ -140,7 +135,6 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                 {
                     var course = courses.First(c => c.Id == entry.CourseId);
 
-                    // Her ders bloğunun süresi kadar (örneğin 2 saatlikse) ayrı ayrı kayıt atıyoruz
                     for (int i = 0; i < entry.Duration; i++)
                     {
                         using (SqlCommand insertCmd = new SqlCommand(insertQuery, conn))
@@ -150,7 +144,6 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                             insertCmd.Parameters.AddWithValue("@SinifId", entry.RoomId);
                             insertCmd.Parameters.AddWithValue("@Gun", entry.Day);
 
-                            // Zaman_dilimi_id: Saat 1-8 arası (1. saat, 2. saat vs.)
                             insertCmd.Parameters.AddWithValue("@ZamanDilimiId", entry.StartHour + i);
 
                             insertCmd.Parameters.AddWithValue("@DonemId", akademikDonemId);
@@ -170,7 +163,6 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
             {
                 conn.Open();
 
-                // Bolum_Kisitlari tablosundan, o bölüme ait ve Aktif_mi = 1 olan kısıtların kodlarını çekiyoruz.
                 string query = @"
                     SELECT k.Kisit_Kodu 
                     FROM Bolum_Kisitlari bk
@@ -209,10 +201,9 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                     while (reader.Read())
                     {
                         int teacherId = Convert.ToInt32(reader["Kullanici_id"]);
-                        string gunMetni = reader["Gun"].ToString(); // Veritabanından metin olarak al
+                        string gunMetni = reader["Gun"].ToString();
                         int hour = Convert.ToInt32(reader["Zaman_dilimi_id"]);
 
-                        // GÜN METNİNİ SAYIYA ÇEVİRİYORUZ
                         int day = 1;
                         switch (gunMetni)
                         {
@@ -222,12 +213,10 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                             case "Perşembe": day = 4; break;
                             case "Cuma": day = 5; break;
                             default:
-                                // Eğer veritabanına zaten sayı (1,2 vb.) olarak kaydedildiyse
                                 int.TryParse(gunMetni, out day);
                                 break;
                         }
 
-                        // HashSet içine "2-4-5" (Hoca 2, Perşembe, 5. Saat) formatında ekliyoruz.
                         unavailableSlots.Add($"{teacherId}-{day}-{hour}");
                     }
                 }
@@ -235,7 +224,6 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
             return unavailableSlots;
         }
 
-        // Kısıtların parametrelerini çekmek için (JSON string olarak)
         public static Dictionary<string, string> GetConstraintParametersFromDb(int bolumId)
         {
             var parameters = new Dictionary<string, string>();
@@ -261,6 +249,38 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                 }
             }
             return parameters;
+        }
+
+        public static Dictionary<int, (int Agirlik, bool Hard)> GetTeacherWeightsFromDb()
+        {
+            var weights = new Dictionary<int, (int, bool)>();
+
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+
+                string query = @"
+                    SELECT k.Kullanici_id, 
+                           ISNULL(u.Agirlik, 1) AS Agirlik, 
+                           CASE WHEN k.Rol_id IN (1, 3) THEN 1 ELSE 0 END AS IsHard
+                    FROM Kullanici k
+                    LEFT JOIN Unvan u ON k.Unvan_id = u.Unvan_id
+                    WHERE k.Rol_id IN (1, 2, 3, 4)";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        int teacherId = Convert.ToInt32(reader["Kullanici_id"]);
+                        int agirlik = Convert.ToInt32(reader["Agirlik"]);
+                        bool isHard = Convert.ToInt32(reader["IsHard"]) == 1;
+
+                        weights[teacherId] = (agirlik, isHard);
+                    }
+                }
+            }
+            return weights;
         }
     }
 }
