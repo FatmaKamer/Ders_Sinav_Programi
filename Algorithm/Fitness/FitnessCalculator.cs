@@ -9,12 +9,11 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
 {
     public static class FitnessCalculator
     {
-        public static void Evaluate(ScheduleSolution solution, List<Course> courses, List<Room> rooms, List<string> activeConstraints, HashSet<string> unavailableSlots, Dictionary<string, string> constraintParams)
+        public static void Evaluate(ScheduleSolution solution, List<Course> courses, List<Room> rooms, List<string> activeConstraints, HashSet<string> unavailableSlots, Dictionary<string, string> constraintParams, Dictionary<int, (int Agirlik, bool Hard)> teacherWeights)
         {
             int hardViolations = 0;
             int softCost = 0;
 
-            // Kural 1: Hoca Çakışması (Eğer G1 aktifse)
             if (activeConstraints.Contains("G1"))
             {
                 foreach (var entry1 in solution.Entries)
@@ -30,7 +29,6 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-            // Kural 2: Öğrenci Çakışması (Eğer G3 aktifse)
             if (activeConstraints.Contains("G3"))
             {
                 foreach (var entry1 in solution.Entries)
@@ -46,7 +44,6 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-            // Kural 3: Derslik Çakışması (Eğer G2 aktifse)
             if (activeConstraints.Contains("G2"))
             {
                 foreach (var entry1 in solution.Entries)
@@ -60,38 +57,29 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-            // Ders bazlı ve tekli kontroller
             foreach (var entry in solution.Entries)
             {
                 var course = courses.First(c => c.Id == entry.CourseId);
                 var room = rooms.First(r => r.Id == entry.RoomId);
 
-                // G4: Kapasite Yeterliliği
                 if (activeConstraints.Contains("G4") && room.Capacity < course.StudentCount)
                     hardViolations++;
 
-                // G5: Derslik Türü Uygunluğu (Lab/Normal)
                 if (activeConstraints.Contains("G5") && course.IsLab != room.IsLab)
                     hardViolations++;
 
-                // G7: Öğle Arası Koruması (Saat 12:00-13:00 arasına denk geliyorsa)
                 if (activeConstraints.Contains("G7") && constraintParams.ContainsKey("G7"))
                 {
                     var param = JsonSerializer.Deserialize<Dictionary<string, string>>(constraintParams["G7"]);
-                    string baslangic = param["baslangic"]; // Örn: "12:00"
-                    string bitis = param["bitis"];         // Örn: "13:00"
+                    string baslangic = param["baslangic"];
+                    string bitis = param["bitis"];
 
-                    // Saatleri int'e çevirelim (12:00 -> 12)
                     int baslangicSaat = int.Parse(baslangic.Split(':')[0]);
                     int bitisSaat = int.Parse(bitis.Split(':')[0]);
 
-                    // Zaman dilimi mantığı: 1. saat 08:00-09:00, 2. saat 09:00-10:00, ...
-                    // 12:00 -> 5. saat (08,09,10,11,12) -> Zaman_dilimi_id = 5
-                    // 13:00 -> 6. saat -> Zaman_dilimi_id = 6
-                    int engelBaslangic = baslangicSaat - 7; // 12:00 -> 5
-                    int engelBitis = bitisSaat - 7;         // 13:00 -> 6
+                    int engelBaslangic = baslangicSaat - 7;
+                    int engelBitis = bitisSaat - 7;
 
-                    // Dersin işgal ettiği tüm saatler
                     for (int i = 0; i < entry.Duration; i++)
                     {
                         int currentHour = entry.StartHour + i;
@@ -102,22 +90,44 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                     }
                 }
 
-                // G6: Hoca Müsaitlik Kısıtı
                 if (activeConstraints.Contains("G6"))
                 {
                     for (int i = 0; i < entry.Duration; i++)
                     {
                         int currentHour = entry.StartHour + i;
                         string key = $"{course.TeacherId}-{entry.Day}-{currentHour}";
+
                         if (unavailableSlots.Contains(key))
                         {
-                            hardViolations++;
+                            var weightInfo = teacherWeights.ContainsKey(course.TeacherId) ? teacherWeights[course.TeacherId] : (1, false);
+
+                            if (weightInfo.Item2)
+                            {
+                                hardViolations++;
+                            }
+                            else
+                            {
+                                int kisitPuani = 50;
+                                if (constraintParams.ContainsKey("G6"))
+                                {
+                                    try
+                                    {
+                                        var param = JsonSerializer.Deserialize<Dictionary<string, string>>(constraintParams["G6"]);
+                                        if (param.ContainsKey("puan")) kisitPuani = int.Parse(param["puan"]);
+                                    }
+                                    catch
+                                    {
+                                        int.TryParse(constraintParams["G6"], out kisitPuani);
+                                    }
+                                }
+
+                                softCost += (kisitPuani * weightInfo.Item1);
+                            }
                         }
                     }
                 }
             }
 
-            // HD1: Hoca Günlük Max Ders
             if (activeConstraints.Contains("HD1") && constraintParams.ContainsKey("HD1"))
             {
                 var param = JsonSerializer.Deserialize<Dictionary<string, int>>(constraintParams["HD1"]);
@@ -134,7 +144,6 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-            // HD5: Şube Çakışmazlığı (Aynı dersin farklı şubeleri aynı anda olamaz)
             if (activeConstraints.Contains("HD5"))
             {
                 foreach (var entry1 in solution.Entries)
@@ -172,7 +181,6 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-            // HD8: Özel Ekipman Zorunluluğu (Projeksiyon)
             if (activeConstraints.Contains("HD8"))
             {
                 foreach (var entry in solution.Entries)
@@ -187,13 +195,8 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-
             hardViolations = hardViolations / 2;
 
-            // 2. SOFT KISITLAR (Yumuşak Maliyetler)
-
-            // Kural 5: Öğrenci Boşlukları (S_1)
-            // Bir sınıfın gün içinde dersleri arasında boşluk varsa ceza.
             var studentGroups = courses.Select(c => c.StudentGroupId).Distinct();
             foreach (var groupId in studentGroups)
             {
@@ -215,7 +218,6 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-            // Kural 6: SD1 - Hoca Boşlukları (İki Ders Arası Boşluk)
             if (activeConstraints.Contains("SD1"))
             {
                 var teacherIds = courses.Select(c => c.TeacherId).Distinct();
@@ -234,14 +236,12 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                             var nextStart = teacherEntries[i + 1].StartHour;
 
                             int gap = nextStart - currentEnd - 1;
-                            if (gap > 0) softCost += gap; // Her boşluk saati kadar ceza
+                            if (gap > 0) softCost += gap;
                         }
                     }
                 }
             }
 
-            // Kural 8: SD2 - Ders Sürekliliği/Dağılımı
-            // Haftada birden fazla olan dersler ardışık günlere değil, dağıtılmalıdır.
             if (activeConstraints.Contains("SD2"))
             {
                 var multiDayCourses = solution.Entries.GroupBy(e => e.CourseId)
@@ -252,38 +252,33 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 {
                     for (int i = 0; i < courseEntries.Count - 1; i++)
                     {
-                        // Eğer iki blok arasında sadece 1 gün varsa (ör: Pazartesi ve Salı ise) ceza ver
                         if (Math.Abs(courseEntries[i].Day - courseEntries[i + 1].Day) == 1)
                         {
-                            softCost += 60; // SD2 varsayılan ceza puanı
+                            softCost += 60;
                         }
                     }
                 }
             }
 
-            // Kural 9: SD3 - Cuma Öğleden Sonra Boş
-            // Kural 9: SD3 - Cuma Öğleden Sonra Boş
             if (activeConstraints.Contains("SD3") && constraintParams.ContainsKey("SD3"))
             {
                 var param = JsonSerializer.Deserialize<Dictionary<string, string>>(constraintParams["SD3"]);
                 int baslangicSaat = int.Parse(param["baslangic"].Split(':')[0]);
-                int engelBaslangic = baslangicSaat - 7; // 15:00 -> 8. saat
+                int engelBaslangic = baslangicSaat - 7;
 
-                // EKSİK OLAN KISIM: Tüm ders atamalarını dönüyoruz
                 foreach (var entry in solution.Entries)
                 {
                     for (int i = 0; i < entry.Duration; i++)
                     {
                         if (entry.Day == 5 && (entry.StartHour + i) >= engelBaslangic)
                         {
-                            softCost += 40; // SD3 varsayılan ceza puanı
-                            break; // Aynı ders için 2 kere ceza yazmasın
+                            softCost += 40;
+                            break;
                         }
                     }
                 }
             }
 
-            // Kural 10: SD4 - Seçmeli Çakışması (Aynı sınıfın seçmeli derslerinin çakışması)
             if (activeConstraints.Contains("SD4"))
             {
                 foreach (var entry1 in solution.Entries)
@@ -300,7 +295,7 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                             course1.StudentGroupId == course2.StudentGroupId &&
                             IsOverlapping(entry1, entry2))
                         {
-                            softCost += 80; // SD4 varsayılan ceza puanı
+                            softCost += 80;
                         }
                     }
                 }
@@ -310,7 +305,6 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
             solution.SoftCost = softCost;
         }
 
-        // İki dersin zaman olarak çakışıp çakışmadığını kontrol eder
         private static bool IsOverlapping(ScheduleEntry e1, ScheduleEntry e2)
         {
             if (e1.Day != e2.Day) return false;
