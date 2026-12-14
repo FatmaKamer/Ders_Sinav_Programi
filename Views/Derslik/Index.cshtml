@@ -1,0 +1,141 @@
+﻿@model Ders_Sinav_Programi.Models.DerslikYonetimiViewModel
+
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div class="d-inline-block">
+                <h2 class="text-light fw-bold mb-2">Derslik Yönetimi</h2>
+                <div style="height: 3px; width: 100%; background-color: var(--accent-red); border-radius: 2px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ekleme Formu -->
+    <div class="card bg-dark text-light border-secondary shadow-lg mb-4" style="border-radius: 12px;">
+        <div class="card-header border-secondary py-3" style="border-left: 5px solid var(--accent-red);">
+            <h5 class="mb-0 fw-bold">Yeni Derslik Ekle</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-2">
+                    <label class="form-label text-secondary small">Blok</label>
+                    <input id="txtBlok" class="form-control bg-dark text-light border-secondary" placeholder="A" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label text-secondary small">Kat</label>
+                    <input id="txtKat" type="number" class="form-control bg-dark text-light border-secondary" value="1" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label text-secondary small">Kapasite</label>
+                    <input id="txtKapasite" type="number" class="form-control bg-dark text-light border-secondary" value="50" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label text-secondary small">Sınıf Tipi</label>
+                    <select id="ddlTip" class="form-select bg-dark text-light border-secondary">
+                        @foreach (var t in Model.SinifTipleri)
+                        {
+                            <option value="@t.Id">@t.Ad</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label text-secondary small">Kullanım Kapsamı</label>
+                    <select id="ddlKapsam" class="form-select bg-dark text-light border-secondary" onchange="kapsamDegisti()">
+                        <option value="Fakulte">Fakülte (Herkes Kullanır)</option>
+                        <option value="Ortak">Ortak (Paylaşılabilir)</option>
+                        <option value="Bolum">Sadece Bir Bölüm</option>
+                    </select>
+                </div>
+                <div class="col-md-3" id="divBolum" style="display:none;">
+                    <label class="form-label text-secondary small">Hangi Bölüm?</label>
+                    <select id="ddlBolum" class="form-select bg-dark text-light border-secondary">
+                        @foreach (var b in Model.Bolumler)
+                        {
+                            <option value="@b.Id">@b.Ad</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="mt-3 text-end">
+                <button class="btn btn-primary" style="background-color: var(--accent-red); border:none;" onclick="derslikEkle()">Derslik Ekle</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Liste -->
+    <div class="card bg-dark text-light border-secondary shadow-lg" style="border-radius: 12px;">
+        <div class="card-header border-secondary py-3">
+            <h5 class="mb-0 fw-bold">Mevcut Derslikler (@Model.Derslikler.Count)</h5>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-dark table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Blok</th>
+                        <th>Kat</th>
+                        <th>Kapasite</th>
+                        <th>Tip</th>
+                        <th>Kapsam</th>
+                        <th>Bölüm</th>
+                        <th>İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.Derslikler)
+                    {
+                        <tr>
+                            <td>@d.Id</td>
+                            <td>@d.Blok</td>
+                            <td>@d.Kat</td>
+                            <td>@d.Kapasite</td>
+                            <td>@d.SinifTipiAdi</td>
+                            <td>@d.KullanimKapsami</td>
+                            <td>@(string.IsNullOrEmpty(d.BolumAdi) ? "-" : d.BolumAdi)</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger" onclick="derslikSil(@d.Id)">Sil</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function kapsamDegisti() {
+            var kapsam = document.getElementById("ddlKapsam").value;
+            document.getElementById("divBolum").style.display = kapsam === "Bolum" ? "block" : "none";
+        }
+
+        function derslikEkle() {
+            var data = {
+                Blok: document.getElementById("txtBlok").value,
+                Kat: parseInt(document.getElementById("txtKat").value),
+                Kapasite: parseInt(document.getElementById("txtKapasite").value),
+                SinifTipiId: parseInt(document.getElementById("ddlTip").value),
+                KullanimKapsami: document.getElementById("ddlKapsam").value,
+                BolumId: document.getElementById("ddlKapsam").value === "Bolum" ? parseInt(document.getElementById("ddlBolum").value) : null
+            };
+            fetch('/Derslik/Ekle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            }).then(r => r.json()).then(res => {
+                if (res.success) location.reload();
+                else alert("Hata: " + res.message);
+            });
+        }
+
+        function derslikSil(id) {
+            if (!confirm("Bu dersliği silmek istediğinize emin misiniz?")) return;
+            fetch('/Derslik/Sil?id=' + id, { method: 'POST' })
+                .then(r => r.json()).then(res => {
+                    if (res.success) location.reload();
+                    else alert("Hata: " + res.message);
+                });
+        }
+    </script>
+}
