@@ -9,7 +9,7 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
 {
     public static class FitnessCalculator
     {
-        public static void Evaluate(ScheduleSolution solution, List<Course> courses, List<Room> rooms, List<string> activeConstraints, HashSet<string> unavailableSlots, Dictionary<string, string> constraintParams, Dictionary<int, (int Agirlik, bool Hard)> teacherWeights)
+        public static void Evaluate(ScheduleSolution solution, List<Course> courses, List<Room> rooms, List<string> activeConstraints, HashSet<string> unavailableSlots, Dictionary<string, string> constraintParams, Dictionary<int, (int Agirlik, bool Hard)> teacherWeights, List<OccupiedResource> externalOccupied)
         {
             int hardViolations = 0;
             int softCost = 0;
@@ -25,6 +25,16 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                         var course2 = courses.First(c => c.Id == entry2.CourseId);
                         if (course1.TeacherId == course2.TeacherId && IsOverlapping(entry1, entry2))
                             hardViolations++;
+                    }
+                }
+                foreach (var entry in solution.Entries)
+                {
+                    var course = courses.First(c => c.Id == entry.CourseId);
+                    for (int i = 0; i < entry.Duration; i++)
+                    {
+                        int currentHour = entry.StartHour + i;
+                        if (externalOccupied.Any(o => o.TeacherId == course.TeacherId && o.Day == entry.Day && o.Hour == currentHour))
+                            hardViolations += 2;
                     }
                 }
             }
@@ -53,6 +63,15 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                         if (entry1 == entry2) continue;
                         if (entry1.RoomId == entry2.RoomId && IsOverlapping(entry1, entry2))
                             hardViolations++;
+                    }
+                }
+                foreach (var entry in solution.Entries)
+                {
+                    for (int i = 0; i < entry.Duration; i++)
+                    {
+                        int currentHour = entry.StartHour + i;
+                        if (externalOccupied.Any(o => o.RoomId == entry.RoomId && o.Day == entry.Day && o.Hour == currentHour))
+                            hardViolations += 2;
                     }
                 }
             }

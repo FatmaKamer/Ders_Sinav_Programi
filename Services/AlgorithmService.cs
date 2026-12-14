@@ -13,13 +13,14 @@ namespace Ders_Sinav_Programi.Services
         public ScheduleSolution GenerateSchedule(int bolumId, int akademikDonemId)
         {
             var courses = AlgorithmDatabaseService.GetCoursesFromDb(bolumId, akademikDonemId);
-            var rooms = AlgorithmDatabaseService.GetRoomsFromDb();
+            var rooms = AlgorithmDatabaseService.GetRoomsFromDb(bolumId);
             var timeSlots = GetTimeSlots();
 
             var activeConstraints = AlgorithmDatabaseService.GetActiveConstraintsFromDb(bolumId);
             var unavailableSlots = AlgorithmDatabaseService.GetTeacherUnavailabilityFromDb();
             var constraintParams = AlgorithmDatabaseService.GetConstraintParametersFromDb(bolumId);
             var teacherWeights = AlgorithmDatabaseService.GetTeacherWeightsFromDb();
+            var externalOccupied = AlgorithmDatabaseService.GetOccupiedResourcesFromOtherDepartments(bolumId, akademikDonemId);
 
             Console.WriteLine("Algoritmanın Gördüğü Kısıtlar: " + string.Join(", ", activeConstraints));
 
@@ -33,11 +34,11 @@ namespace Ders_Sinav_Programi.Services
                 CoolingRate = 0.99
             };
 
-            var finalSolution = mbo.Solve(courses, rooms, timeSlots, activeConstraints, unavailableSlots, constraintParams, teacherWeights);
+            var finalSolution = mbo.Solve(courses, rooms, timeSlots, activeConstraints, unavailableSlots, constraintParams, teacherWeights, externalOccupied);
 
             if (finalSolution.HardViolations == 0)
             {
-                AlgorithmDatabaseService.SaveScheduleToDb(finalSolution, courses, akademikDonemId);
+                AlgorithmDatabaseService.SaveScheduleToDb(finalSolution, courses, akademikDonemId, bolumId);
             }
 
             return finalSolution;
@@ -61,6 +62,7 @@ namespace Ders_Sinav_Programi.Services
         public List<DersProgramiGorunumModel> GetScheduleFromDb(int bolumId, int donemId, int sinifDuzeyiId)
         {
             var result = new List<DersProgramiGorunumModel>();
+
 
             using (Microsoft.Data.SqlClient.SqlConnection conn = new Microsoft.Data.SqlClient.SqlConnection(
                 "Server=localhost\\SQLEXPRESS;Database=dersprogrami;Trusted_Connection=True;TrustServerCertificate=True;"))

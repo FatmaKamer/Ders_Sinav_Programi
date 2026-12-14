@@ -71,7 +71,7 @@ namespace Ders_Sinav_Programi.Services
             return courses;
         }
 
-        public static List<Room> GetRoomsFromDb()
+        public static List<Room> GetRoomsFromDb(int bolumId)
         {
             var rooms = new List<Room>();
 
@@ -79,35 +79,35 @@ namespace Ders_Sinav_Programi.Services
             {
                 conn.Open();
                 string query = @"
-                    SELECT 
-    s.Sinif_id, 
-    s.Kapasite, 
-    st.Sinif_tipi_adi, 
-    s.Blok, 
-    s.Kat,
-    s.Projeksiyon_var_mi,  -- BU SATIR OLMALI
-    s.Bilgisayar_var_mi    -- BU SATIR OLMALI
-FROM Sinif s
-LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
+            SELECT s.Sinif_id, s.Kapasite, st.Sinif_tipi_adi, s.Blok, s.Kat,
+                   s.Projeksiyon_var_mi, s.Bilgisayar_var_mi
+            FROM Sinif s
+            LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id
+            WHERE s.Kullanim_Kapsami = 'Fakulte' 
+               OR (s.Kullanim_Kapsami = 'Bolum' AND s.Bolum_id = @BolumId)
+               OR s.Kullanim_Kapsami = 'Ortak'";
 
                 using (SqlCommand cmd = new SqlCommand(query, conn))
-                using (SqlDataReader reader = cmd.ExecuteReader())
                 {
-                    while (reader.Read())
+                    cmd.Parameters.AddWithValue("@BolumId", bolumId);
+                    using (SqlDataReader reader = cmd.ExecuteReader())
                     {
-                        string sinifTipi = reader["Sinif_tipi_adi"]?.ToString() ?? "";
-                        bool isLab = sinifTipi.Contains("Laboratuvar");
-
-                        var room = new Room
+                        while (reader.Read())
                         {
-                            Id = Convert.ToInt32(reader["Sinif_id"]),
-                            Name = $"{reader["Blok"]}-{reader["Kat"]}-{reader["Sinif_id"]}",
-                            Capacity = Convert.ToInt32(reader["Kapasite"]),
-                            IsLab = isLab,
-                            HasProjector = reader["Projeksiyon_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Projeksiyon_var_mi"]), // BU SATIR OLMALI
-                            HasComputer = reader["Bilgisayar_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Bilgisayar_var_mi"])    // BU SATIR OLMALI
-                        };
-                        rooms.Add(room);
+                            string sinifTipi = reader["Sinif_tipi_adi"]?.ToString() ?? "";
+                            bool isLab = sinifTipi.Contains("Laboratuvar");
+
+                            var room = new Room
+                            {
+                                Id = Convert.ToInt32(reader["Sinif_id"]),
+                                Name = $"{reader["Blok"]}-{reader["Kat"]}-{reader["Sinif_id"]}",
+                                Capacity = Convert.ToInt32(reader["Kapasite"]),
+                                IsLab = isLab,
+                                HasProjector = reader["Projeksiyon_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Projeksiyon_var_mi"]),
+                                HasComputer = reader["Bilgisayar_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Bilgisayar_var_mi"])
+                            };
+                            rooms.Add(room);
+                        }
                     }
                 }
             }
@@ -280,6 +280,40 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                 }
             }
             return weights;
+        }
+
+        public static List<OccupiedResource> GetOccupiedResourcesFromOtherDepartments(int bolumId, int akademikDonemId)
+        {
+            var occupied = new List<OccupiedResource>();
+
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+                string query = @"
+            SELECT dp.Kullanici_id, dp.Sinif_id, dp.Gun, dp.Zaman_dilimi_id
+            FROM Ders_Programi dp
+            WHERE dp.Akademik_donem_id = @DonemId AND dp.Bolum_id IS NOT NULL AND dp.Bolum_id != @BolumId";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@DonemId", akademikDonemId);
+                    cmd.Parameters.AddWithValue("@BolumId", bolumId);
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            occupied.Add(new OccupiedResource
+                            {
+                                TeacherId = reader["Kullanici_id"] != DBNull.Value ? Convert.ToInt32(reader["Kullanici_id"]) : 0,
+                                RoomId = Convert.ToInt32(reader["Sinif_id"]),
+                                Day = Convert.ToInt32(reader["Gun"]),
+                                Hour = Convert.ToInt32(reader["Zaman_dilimi_id"])
+                            });
+                        }
+                    }
+                }
+            }
+            return occupied;
         }
     }
 }
