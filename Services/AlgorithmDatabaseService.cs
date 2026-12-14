@@ -114,22 +114,23 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
             return rooms;
         }
 
-        public static void SaveScheduleToDb(ScheduleSolution solution, List<Course> courses, int akademikDonemId)
+        public static void SaveScheduleToDb(ScheduleSolution solution, List<Course> courses, int akademikDonemId, int bolumId)
         {
             using (SqlConnection conn = new SqlConnection(ConnectionString))
             {
                 conn.Open();
 
-                string deleteQuery = "DELETE FROM Ders_Programi WHERE Akademik_donem_id = @DonemId";
+                string deleteQuery = "DELETE FROM Ders_Programi WHERE Akademik_donem_id = @DonemId AND Bolum_id = @BolumId";
                 using (SqlCommand deleteCmd = new SqlCommand(deleteQuery, conn))
                 {
                     deleteCmd.Parameters.AddWithValue("@DonemId", akademikDonemId);
+                    deleteCmd.Parameters.AddWithValue("@BolumId", bolumId);
                     deleteCmd.ExecuteNonQuery();
                 }
 
                 string insertQuery = @"
-                    INSERT INTO Ders_Programi (Ders_id, Kullanici_id, Sinif_id, Gun, Zaman_dilimi_id, Akademik_donem_id)
-                    VALUES (@DersId, @KullaniciId, @SinifId, @Gun, @ZamanDilimiId, @DonemId)";
+            INSERT INTO Ders_Programi (Ders_id, Kullanici_id, Sinif_id, Gun, Zaman_dilimi_id, Akademik_donem_id, Bolum_id)
+            VALUES (@DersId, @KullaniciId, @SinifId, @Gun, @ZamanDilimiId, @DonemId, @BolumId)";
 
                 foreach (var entry in solution.Entries)
                 {
@@ -143,11 +144,9 @@ LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id";
                             insertCmd.Parameters.AddWithValue("@KullaniciId", course.TeacherId);
                             insertCmd.Parameters.AddWithValue("@SinifId", entry.RoomId);
                             insertCmd.Parameters.AddWithValue("@Gun", entry.Day);
-
                             insertCmd.Parameters.AddWithValue("@ZamanDilimiId", entry.StartHour + i);
-
                             insertCmd.Parameters.AddWithValue("@DonemId", akademikDonemId);
-
+                            insertCmd.Parameters.AddWithValue("@BolumId", bolumId);
                             insertCmd.ExecuteNonQuery();
                         }
                     }
