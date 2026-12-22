@@ -62,6 +62,11 @@
                     </div>
                 </div>
 
+                <div class="col-md-3">
+                    <label class="small fw-bold text-secondary">ÖĞRENCİ SAYISI</label>
+                    <input type="number" id="txtOgrenciSayisi" class="form-control bg-dark text-light border-secondary" placeholder="Örn: 40">
+                </div>
+
                 <div class="d-flex justify-content-end gap-2 mt-4">
                     <button type="button" class="btn btn-outline-light px-4" onclick="formuTemizle()">Temizle</button>
                     <button type="button" class="btn btn-primary px-5" style="background-color: var(--accent-red); border: none;" onclick="sinavEkle()">Sınav Ekle</button>
@@ -159,8 +164,9 @@
                 DersId: $("#ddlDers").val(),
                 SinavTipiId: $("#ddlSinavTipi").val(),
                 Sure: $("#txtSure").val(),
-                DonemId: $("#ddlDonem").val()
-            };
+                DonemId: $("#ddlDonem").val(),
+                        SinavOgrenciSayisi: $("#txtOgrenciSayisi").val() || null
+                    };
 
             if (!model.DersId || !model.Sure) {
                 alert("Lütfen ders seçin ve süreyi girin!");

@@ -250,14 +250,15 @@ namespace Ders_Sinav_Programi.Controllers
                         }
                     }
 
-                    string query = @"INSERT INTO Sinav (Ders_id, Sinav_tipi_id, Sinav_suresi, Akademik_donem_id) 
-                                     VALUES (@dId, @tId, @sure, @donemId)";
+                    string query = @"INSERT INTO Sinav (Ders_id, Sinav_tipi_id, Sinav_suresi, Akademik_donem_id, Sinav_Ogrenci_Sayisi) 
+                             VALUES (@dId, @tId, @sure, @donemId, @ogrenciSayisi)";
                     using (var cmd = new SqlCommand(query, conn))
                     {
                         cmd.Parameters.AddWithValue("@dId", model.DersId);
                         cmd.Parameters.AddWithValue("@tId", model.SinavTipiId);
                         cmd.Parameters.AddWithValue("@sure", model.Sure);
                         cmd.Parameters.AddWithValue("@donemId", model.DonemId);
+                        cmd.Parameters.AddWithValue("@ogrenciSayisi", model.SinavOgrenciSayisi ?? (object)DBNull.Value);
                         cmd.ExecuteNonQuery();
                     }
                 }
@@ -365,5 +366,6 @@ namespace Ders_Sinav_Programi.Controllers
         public int SinavTipiId { get; set; }
         public int Sure { get; set; }
         public int DonemId { get; set; }
+        public int? SinavOgrenciSayisi { get; set; }
     }
 }
