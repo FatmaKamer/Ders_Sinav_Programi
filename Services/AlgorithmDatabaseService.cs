@@ -315,5 +315,153 @@ namespace Ders_Sinav_Programi.Services
             }
             return occupied;
         }
+
+        // 1. Sınavları çek (bölüm + sınav tipi + dönem bazlı)
+        public static List<Exam> GetExamsFromDb(int bolumId, int sinavTipiId, int akademikDonemId)
+        {
+            var exams = new List<Exam>();
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+                string query = @"
+            SELECT s.Sinav_id, s.Ders_id, s.Sinav_suresi, s.Sinav_Ogrenci_Sayisi,
+                   d.Ders_adi, d.Bolum_id, d.Sinif_duzeyi_id, d.Ogrenci_sayisi AS DersOgrenciSayisi
+            FROM Sinav s
+            INNER JOIN Ders d ON s.Ders_id = d.Ders_id
+            WHERE d.Bolum_id = @BolumId AND s.Sinav_tipi_id = @SinavTipiId AND s.Akademik_donem_id = @DonemId";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@BolumId", bolumId);
+                    cmd.Parameters.AddWithValue("@SinavTipiId", sinavTipiId);
+                    cmd.Parameters.AddWithValue("@DonemId", akademikDonemId);
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            exams.Add(new Exam
+                            {
+                                Id = Convert.ToInt32(reader["Sinav_id"]),
+                                CourseId = Convert.ToInt32(reader["Ders_id"]),
+                                Duration = Convert.ToInt32(reader["Sinav_suresi"]),
+                                StudentCount = reader["Sinav_Ogrenci_Sayisi"] != DBNull.Value
+                                    ? Convert.ToInt32(reader["Sinav_Ogrenci_Sayisi"])
+                                    : Convert.ToInt32(reader["DersOgrenciSayisi"]),
+                                CourseName = reader["Ders_adi"].ToString(),
+                                BolumId = Convert.ToInt32(reader["Bolum_id"]),
+                                SinifDuzeyiId = Convert.ToInt32(reader["Sinif_duzeyi_id"])
+                            });
+                        }
+                    }
+                }
+            }
+            return exams;
+        }
+
+        // 2. Sınav için uygun derslikleri çek
+        public static List<Room> GetExamRoomsFromDb()
+        {
+            var rooms = new List<Room>();
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+                string query = @"
+            SELECT s.Sinif_id, s.Kapasite, st.Sinif_tipi_adi, s.Blok, s.Kat,
+                   s.Projeksiyon_var_mi, s.Bilgisayar_var_mi
+            FROM Sinif s
+            LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id
+            WHERE s.Kullanim_Turu IN ('Sinav', 'HerIkisi')";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        string sinifTipi = reader["Sinif_tipi_adi"]?.ToString() ?? "";
+                        bool isLab = sinifTipi.Contains("Laboratuvar");
+
+                        rooms.Add(new Room
+                        {
+                            Id = Convert.ToInt32(reader["Sinif_id"]),
+                            Name = $"{reader["Blok"]}-{reader["Kat"]}-{reader["Sinif_id"]}",
+                            Capacity = Convert.ToInt32(reader["Kapasite"]),
+                            IsLab = isLab,
+                            HasProjector = reader["Projeksiyon_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Projeksiyon_var_mi"]),
+                            HasComputer = reader["Bilgisayar_var_mi"] != DBNull.Value && Convert.ToBoolean(reader["Bilgisayar_var_mi"])
+                        });
+                    }
+                }
+            }
+            return rooms;
+        }
+
+        // 3. Gözetmen havuzunu çek (Unvan.Gozetmen_Olabilir_Mi = 1 olanlar)
+        public static List<Gozetmen> GetGozetmenHavuzuFromDb()
+        {
+            var gozetmenler = new List<Gozetmen>();
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+                string query = @"
+            SELECT k.Kullanici_id, k.Email, u.Unvan_adi, u.Agirlik
+            FROM Kullanici k
+            INNER JOIN Unvan u ON k.Unvan_id = u.Unvan_id
+            WHERE u.Gozetmen_Olabilir_Mi = 1 AND k.Aktif_mi = 1";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        gozetmenler.Add(new Gozetmen
+                        {
+                            Id = Convert.ToInt32(reader["Kullanici_id"]),
+                            Email = reader["Email"].ToString(),
+                            Unvan = reader["Unvan_adi"].ToString(),
+                            Agirlik = Convert.ToInt32(reader["Agirlik"])
+                        });
+                    }
+                }
+            }
+            return gozetmenler;
+        }
+
+        // 4. Diğer bölümlerin dolu sınav kaynaklarını çek (gözetmen + derslik)
+        public static List<OccupiedExamResource> GetOccupiedExamResourcesFromOtherDepartments(int bolumId, int akademikDonemId)
+        {
+            var occupied = new List<OccupiedExamResource>();
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                conn.Open();
+                string query = @"
+            SELECT sp.Sinif_id, sp.Sinav_tarihi, sp.Baslangic_saati, sp.Bitis_saati, sg.Kullanici_id
+            FROM Sinav_Programi sp
+            INNER JOIN Sinav s ON sp.Sinav_id = s.Sinav_id
+            INNER JOIN Ders d ON s.Ders_id = d.Ders_id
+            LEFT JOIN Sinav_Gozetmen sg ON sp.Sinav_programi_id = sg.Sinav_programi_id
+            WHERE sp.Akademik_donem_id = @DonemId AND d.Bolum_id != @BolumId";
+
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@DonemId", akademikDonemId);
+                    cmd.Parameters.AddWithValue("@BolumId", bolumId);
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            occupied.Add(new OccupiedExamResource
+                            {
+                                RoomId = Convert.ToInt32(reader["Sinif_id"]),
+                                Date = Convert.ToDateTime(reader["Sinav_tarihi"]),
+                                StartTime = (TimeSpan)reader["Baslangic_saati"],
+                                EndTime = (TimeSpan)reader["Bitis_saati"],
+                                GozetmenId = reader["Kullanici_id"] != DBNull.Value ? Convert.ToInt32(reader["Kullanici_id"]) : (int?)null
+                            });
+                        }
+                    }
+                }
+            }
+            return occupied;
+        }
     }
 }
