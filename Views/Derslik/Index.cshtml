@@ -46,6 +46,14 @@
                         <option value="Bolum">Sadece Bir Bölüm</option>
                     </select>
                 </div>
+                <div class="col-md-3">
+                    <label class="form-label text-secondary small">Kullanım Türü</label>
+                    <select id="ddlTur" class="form-select bg-dark text-light border-secondary">
+                        <option value="HerIkisi">Her İkisi (Ders + Sınav)</option>
+                        <option value="Ders">Sadece Ders</option>
+                        <option value="Sinav">Sadece Sınav</option>
+                    </select>
+                </div>
                 <div class="col-md-3" id="divBolum" style="display:none;">
                     <label class="form-label text-secondary small">Hangi Bölüm?</label>
                     <select id="ddlBolum" class="form-select bg-dark text-light border-secondary">
@@ -77,6 +85,7 @@
                         <th>Kapasite</th>
                         <th>Tip</th>
                         <th>Kapsam</th>
+                        <th>Kullanım Türü</th>
                         <th>Bölüm</th>
                         <th>İşlem</th>
                     </tr>
@@ -91,6 +100,7 @@
                             <td>@d.Kapasite</td>
                             <td>@d.SinifTipiAdi</td>
                             <td>@d.KullanimKapsami</td>
+                            <td>@d.KullanimTuru</td>
                             <td>@(string.IsNullOrEmpty(d.BolumAdi) ? "-" : d.BolumAdi)</td>
                             <td>
                                 <button class="btn btn-sm btn-outline-danger" onclick="derslikSil(@d.Id)">Sil</button>
@@ -117,6 +127,7 @@
                 Kapasite: parseInt(document.getElementById("txtKapasite").value),
                 SinifTipiId: parseInt(document.getElementById("ddlTip").value),
                 KullanimKapsami: document.getElementById("ddlKapsam").value,
+                KullanimTuru: document.getElementById("ddlTur").value,
                 BolumId: document.getElementById("ddlKapsam").value === "Bolum" ? parseInt(document.getElementById("ddlBolum").value) : null
             };
             fetch('/Derslik/Ekle', {

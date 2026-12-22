@@ -20,7 +20,7 @@ namespace Ders_Sinav_Programi.Controllers
                 conn.Open();
                 string q = @"
                     SELECT s.Sinif_id, s.Blok, s.Kat, s.Kapasite, s.Sinif_tipi_id, st.Sinif_tipi_adi, 
-                           s.Kullanim_Kapsami, s.Bolum_id, b.Bolum_adi
+                           s.Kullanim_Kapsami, s.Kullanim_Turu,s.Bolum_id, b.Bolum_adi
                     FROM Sinif s
                     LEFT JOIN Sinif_Tipi st ON s.Sinif_tipi_id = st.Sinif_tipi_id
                     LEFT JOIN Bolum b ON s.Bolum_id = b.Bolum_id
@@ -39,6 +39,7 @@ namespace Ders_Sinav_Programi.Controllers
                             SinifTipiId = Convert.ToInt32(r["Sinif_tipi_id"]),
                             SinifTipiAdi = r["Sinif_tipi_adi"]?.ToString() ?? "",
                             KullanimKapsami = r["Kullanim_Kapsami"]?.ToString() ?? "Fakulte",
+                            KullanimTuru = r["Kullanim_Turu"]?.ToString() ?? "HerIkisi",
                             BolumId = r["Bolum_id"] != DBNull.Value ? Convert.ToInt32(r["Bolum_id"]) : (int?)null,
                             BolumAdi = r["Bolum_adi"]?.ToString() ?? ""
                         });
@@ -70,7 +71,7 @@ namespace Ders_Sinav_Programi.Controllers
                 using (var conn = _db.GetConnection())
                 {
                     conn.Open();
-                    string q = @"INSERT INTO Sinif (Blok, Kat, Kapasite, Sinif_tipi_id, Kullanim_Kapsami, Bolum_id, Projeksiyon_var_mi, Bilgisayar_var_mi, Sira_sayisi)
+                    string q = @"INSERT INTO Sinif (Blok, Kat, Kapasite, Sinif_tipi_id, Kullanim_Kapsami, Kullanim_Turu,Bolum_id, Projeksiyon_var_mi, Bilgisayar_var_mi, Sira_sayisi)
                          VALUES (@blok, @kat, @kapasite, @tip, @kapsam, @bolum, 1, 0, 0)";
                     using (var cmd = new SqlCommand(q, conn))
                     {
@@ -79,6 +80,7 @@ namespace Ders_Sinav_Programi.Controllers
                         cmd.Parameters.AddWithValue("@kapasite", model.Kapasite);
                         cmd.Parameters.AddWithValue("@tip", model.SinifTipiId);
                         cmd.Parameters.AddWithValue("@kapsam", model.KullanimKapsami ?? "Fakulte");
+                        cmd.Parameters.AddWithValue("@tur", model.KullanimTuru ?? "HerIkisi");
                         cmd.Parameters.AddWithValue("@bolum", model.KullanimKapsami == "Bolum" && model.BolumId.HasValue ? (object)model.BolumId.Value : DBNull.Value);
                         cmd.ExecuteNonQuery();
                     }
