@@ -9,5 +9,6 @@
         public string CourseName { get; set; }
         public int BolumId { get; set; }
         public int SinifDuzeyiId { get; set; }
+        public bool IsLab { get; set; }
     }
 }

@@ -1,0 +1,50 @@
+﻿@model List<Ders_Sinav_Programi.Models.ExamScheduleViewModel>
+
+@{
+    ViewData["Title"] = "Sınav Programı";
+}
+
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div class="d-inline-block">
+                <h2 class="text-light fw-bold mb-2">Sınav Programı</h2>
+                <div style="height: 3px; width: 100%; background-color: var(--accent-red); border-radius: 2px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive shadow-lg" style="border-radius: 12px; border: 1px solid #444; background-color: #2a2424;">
+        <table class="table table-bordered border-secondary text-center align-middle m-0" style="color: #eee;">
+            <thead>
+                <tr style="background-color: #333; color: white;">
+                    <th>Tarih</th>
+                    <th>Saat</th>
+                    <th>Ders Adı</th>
+                    <th>Derslik</th>
+                    <th>Kapasite</th>
+                    <th>Öğrenci Sayısı</th>
+                    <th>Gözetmenler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var exam in Model)
+                {
+                    <tr>
+                        <td>@exam.SinavTarihi.ToString("dd.MM.yyyy")</td>
+                        <td>@exam.BaslangicSaati.ToString(@"hh\:mm") - @exam.BitisSaati.ToString(@"hh\:mm")</td>
+                        <td class="text-start">@exam.DersAdi</td>
+                        <td>@exam.SinifAdi</td>
+                        <td>@exam.Kapasite</td>
+                        <td>@exam.OgrenciSayisi</td>
+                        <td class="text-start">@string.Join(", ", exam.Gozetmenler)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-4">
+        <a asp-action="GenerateExam" class="btn btn-outline-light">Geri Dön</a>
+    </div>
+</div>

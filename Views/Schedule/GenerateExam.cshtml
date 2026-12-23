@@ -1,0 +1,78 @@
+﻿@model Ders_Sinav_Programi.Algorithm.Solution.ExamSolution
+
+@{
+    ViewData["Title"] = "Sınav Programı Oluştur";
+}
+
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div class="d-inline-block">
+                <h2 class="text-light fw-bold mb-2">Sınav Programı Oluştur</h2>
+                <div style="height: 3px; width: 100%; background-color: var(--accent-red); border-radius: 2px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card bg-dark text-light border-secondary shadow-lg mb-5" style="border-radius: 12px;">
+        <div class="card-header border-secondary py-3" style="border-left: 5px solid var(--accent-red);">
+            <h5 class="mb-0 fw-bold">Sınav Programı Oluşturma Paneli</h5>
+        </div>
+        <div class="card-body p-4">
+            <form asp-action="GenerateExam" asp-controller="Schedule" method="post">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label text-secondary small fw-bold">BÖLÜM</label>
+                        <select name="bolumId" class="form-select bg-dark text-light border-secondary">
+                            @foreach (var b in (ViewBag.Bolumler as List<Ders_Sinav_Programi.Models.BolumModel>) ?? new List<Ders_Sinav_Programi.Models.BolumModel>())
+                            {
+                                <option value="@b.Id">@b.Ad</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label text-secondary small fw-bold">SINAV TİPİ</label>
+                        <select name="sinavTipiId" class="form-select bg-dark text-light border-secondary">
+                            <option value="1">Vize</option>
+                            <option value="2">Final</option>
+                            <option value="3">Bütünleme</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label text-secondary small fw-bold">DÖNEM</label>
+                        <select name="donemId" class="form-select bg-dark text-light border-secondary">
+                            @foreach (var d in (ViewBag.Donemler as List<Ders_Sinav_Programi.Models.AkademikDonemModel>) ?? new List<Ders_Sinav_Programi.Models.AkademikDonemModel>())
+                            {
+                                <option value="@d.Id">@d.Yil-@(d.Yil + 1) @d.Donem</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end mt-4">
+                    <button type="submit" class="btn btn-primary px-5 py-3" style="background-color: var(--accent-red); border: none; font-weight: bold;">
+                        <i class="bi bi-cpu me-2"></i> Sınav Programı Oluştur
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if (ViewBag.Message != null)
+    {
+        <div class="alert alert-warning shadow-lg">@ViewBag.Message</div>
+    }
+
+    @if (ViewBag.Hard != null)
+    {
+        <div class="card bg-dark text-light border-secondary shadow-lg" style="border-radius: 12px;">
+            <div class="card-header border-secondary py-3">
+                <h5 class="mb-0 fw-bold text-success">Sınav Programı Başarıyla Oluşturuldu!</h5>
+            </div>
+            <div class="card-body text-center">
+                <h1 class="display-4 text-success fw-bold">Hard: @ViewBag.Hard</h1>
+                <p class="fs-4 text-muted">Yumuşak Maliyet (Soft): @ViewBag.Soft</p>
+                <a asp-action="ViewExamSchedule" asp-route-bolumId="@ViewBag.BolumId" asp-route-sinavTipiId="@ViewBag.SinavTipiId" asp-route-donemId="@ViewBag.DonemId" class="btn btn-outline-light mt-3">Sınav Programını Görüntüle</a>
+            </div>
+        </div>
+    }
+</div>

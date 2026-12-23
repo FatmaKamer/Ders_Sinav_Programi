@@ -23,6 +23,11 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
             // HS1: Gözetmen Çakışması
             if (activeConstraints.Contains("HS1"))
             {
+                foreach (var entry in solution.Entries)
+                {
+                    if (entry.Gozetmen1Id == entry.Gozetmen2Id)
+                        hardViolations += 2;
+                }
                 foreach (var entry1 in solution.Entries)
                 {
                     foreach (var entry2 in solution.Entries)
@@ -42,14 +47,20 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 }
             }
 
-            // HS8: Sınav Derslik Kapasitesi
+            // HS8: Sınav Derslik Kapasitesi + Lab Uyumu
             if (activeConstraints.Contains("HS8"))
             {
                 foreach (var entry in solution.Entries)
                 {
                     var exam = exams.First(e => e.Id == entry.ExamId);
                     var room = rooms.First(r => r.Id == entry.RoomId);
+
+                    // Kapasite kontrolü
                     if (room.Capacity < exam.StudentCount)
+                        hardViolations++;
+
+                    // Lab dersleri için lab dersliği zorunlu
+                    if (exam.IsLab && !room.IsLab)
                         hardViolations++;
                 }
             }
@@ -103,7 +114,7 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                     foreach (var dayGroup in dailyCounts)
                     {
                         if (dayGroup.Count() > 2)
-                            softCost += (dayGroup.Count() - 2) * 50;
+                            softCost += (dayGroup.Count() - 2) * 100;
                     }
                 }
             }
@@ -152,12 +163,12 @@ namespace Ders_Sinav_Programi.Algorithm.Fitness
                 foreach (var ext in externalOccupied)
                 {
                     if (ext.RoomId == entry.RoomId && IsSameTime(entry, ext))
-                        hardViolations++;
+                        hardViolations += 2;
 
                     if (ext.GozetmenId.HasValue &&
                         (ext.GozetmenId.Value == entry.Gozetmen1Id || ext.GozetmenId.Value == entry.Gozetmen2Id) &&
                         IsSameTime(entry, ext))
-                        hardViolations++;
+                        hardViolations += 2;
                 }
             }
 
