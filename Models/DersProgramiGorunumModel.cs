@@ -9,5 +9,8 @@
         public string SinifAdi { get; set; }
         public string HocaAdi { get; set; }
         public int SinifDuzeyiId { get; set; }
+        public int DersProgramiId { get; set; }
+        public int DersId { get; set; }
+        public int SinifId { get; set; }
     }
 }

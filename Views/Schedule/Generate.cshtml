@@ -20,22 +20,26 @@
                     <div class="col-md-6">
                         <label class="form-label text-secondary small fw-bold">BÖLÜM SEÇİN</label>
                         <select name="bolumId" class="form-select bg-dark text-light border-secondary">
-                            <!-- Test için Bölüm ID'leri sabit yazıldı, ileride ViewBag ile çekeceğiz -->
-                            <option value="1">Bilgisayar Mühendisliği</option>
-                            <option value="2">Yazılım Mühendisliği</option>
+                            @foreach (var b in (ViewBag.Bolumler as List<Ders_Sinav_Programi.Models.BolumModel>) ?? new List<Ders_Sinav_Programi.Models.BolumModel>())
+                            {
+                                <option value="@b.Id">@b.Ad</option>
+                            }
                         </select>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label text-secondary small fw-bold">DÖNEM SEÇİN</label>
                         <select name="donemId" class="form-select bg-dark text-light border-secondary">
-                            <option value="1">2025-2026 Güz</option>
-                            <option value="2">2025-2026 Bahar</option>
+                            @foreach (var d in (ViewBag.Donemler as List<Ders_Sinav_Programi.Models.AkademikDonemModel>) ?? new List<Ders_Sinav_Programi.Models.AkademikDonemModel>())
+                            {
+                                <option value="@d.Id">@d.Yil-@(d.Yil + 1) @d.Donem</option>
+                            }
                         </select>
                     </div>
                 </div>
 
                 <div class="d-flex justify-content-end mt-4">
-                    <button type="submit" class="btn btn-primary px-5 py-3" style="background-color: var(--accent-red); border: none; font-weight: bold;">
+                    <button type="submit" class="btn btn-primary px-5 py-3" style="background-color: var(--accent-red); border: none; font-weight: bold;"
+                            onclick="return confirm('Mevcut programınız silinecek ve yeni program oluşturulacak. Devam etmek istiyor musunuz?');">
                         <i class="bi bi-cpu me-2"></i> Algoritmayı Çalıştır ve Programı Oluştur
                     </button>
                 </div>
@@ -43,7 +47,6 @@
         </div>
     </div>
 
-    <!-- Sonuç Kısmı -->
     @if (ViewBag.Message != null)
     {
         <div class="alert alert-warning shadow-lg">@ViewBag.Message</div>

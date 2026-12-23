@@ -60,9 +60,8 @@ namespace Ders_Sinav_Programi.Services
         }
 
         public List<DersProgramiGorunumModel> GetScheduleFromDb(int bolumId, int donemId, int sinifDuzeyiId)
-        {
+{
             var result = new List<DersProgramiGorunumModel>();
-
 
             using (Microsoft.Data.SqlClient.SqlConnection conn = new Microsoft.Data.SqlClient.SqlConnection(
                 "Server=localhost\\SQLEXPRESS;Database=dersprogrami;Trusted_Connection=True;TrustServerCertificate=True;"))
@@ -72,8 +71,9 @@ namespace Ders_Sinav_Programi.Services
                 string sinifFiltresi = sinifDuzeyiId > 0 ? " AND d.Sinif_duzeyi_id = @SinifDuzeyiId" : "";
 
                 string query = $@"
-            SELECT dp.Gun, dp.Zaman_dilimi_id, d.Ders_kodu, d.Ders_adi, d.Sinif_duzeyi_id,
-                   s.Sinif_id, st.Sinif_tipi_adi, s.Blok, s.Kat,
+            SELECT dp.Ders_programi_id, dp.Gun, dp.Zaman_dilimi_id, dp.Sinif_id,
+                   d.Ders_id, d.Ders_kodu, d.Ders_adi, d.Sinif_duzeyi_id,
+                   st.Sinif_tipi_adi, s.Blok, s.Kat,
                    k.Email AS HocaEmail
             FROM Ders_Programi dp
             INNER JOIN Ders d ON dp.Ders_id = d.Ders_id
@@ -96,6 +96,9 @@ namespace Ders_Sinav_Programi.Services
                         {
                             result.Add(new DersProgramiGorunumModel
                             {
+                                DersProgramiId = Convert.ToInt32(reader["Ders_programi_id"]),
+                                DersId = Convert.ToInt32(reader["Ders_id"]),
+                                SinifId = Convert.ToInt32(reader["Sinif_id"]),
                                 Gun = Convert.ToInt32(reader["Gun"]),
                                 Saat = Convert.ToInt32(reader["Zaman_dilimi_id"]),
                                 DersKodu = reader["Ders_kodu"].ToString(),

@@ -1,0 +1,224 @@
+﻿@section Styles {
+    <style>
+        @@media print {
+    .sidebar, .nav-section-title, .sidebar-nav,
+    .btn, .btn-success, .btn-outline-light,
+    h2, .mb-3, .mt-4, .row.mb-4 {
+        display: none !important;
+    }
+
+    .table-responsive {
+        border: none !important;
+        box-shadow: none !important;
+        background-color: white !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    table {
+        color: #000 !important;
+        background-color: #fff !important;
+        border-collapse: collapse !important;
+        width: 100% !important;
+    }
+
+    th, td {
+        color: #000 !important;
+        border: 2px solid #333 !important;
+        background-color: #fff !important;
+    }
+
+    th {
+        background-color: #e0e0e0 !important;
+        font-weight: bold !important;
+    }
+
+    .ders-kutu {
+        background-color: #f0f0f0 !important;
+        border-left: 4px solid #b52525 !important;
+        color: #000 !important;
+        page-break-inside: avoid;
+        padding: 4px !important;
+    }
+
+    .ders-kutu .fw-bold {
+        color: #b52525 !important;
+        font-weight: bold !important;
+    }
+
+    .ders-kutu div {
+        color: #333 !important;
+    }
+
+    .main-content {
+        margin-left: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+    }
+
+    .wrapper {
+        display: block !important;
+    }
+
+    @@page {
+        margin: 1cm;
+    }
+}
+    </style>
+}
+@model List<Ders_Sinav_Programi.Models.DersProgramiGorunumModel>
+
+@{
+    ViewData["Title"] = "Ders Programı Düzenle";
+    string[] gunler = { "", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma" };
+    string[] saatler = { "", "08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00" };
+    int seciliSinif = Convert.ToInt32(ViewBag.SinifDuzeyiId);
+    string sinifAdi = seciliSinif == 0 ? "Tüm Sınıflar" : $"{seciliSinif}. Sınıf";
+    string bolumAdi = ViewBag.BolumAdi?.ToString() ?? "";
+}
+
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div class="d-inline-block">
+                <h2 class="text-light fw-bold mb-2">@bolumAdi @sinifAdi Ders Programı</h2>
+                <div style="height: 3px; width: 100%; background-color: var(--accent-red); border-radius: 2px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="text-light fw-bold me-2">Sınıf Seçin:</label>
+        <select id="ddlSinifDuzeyi" class="form-select bg-dark text-light border-secondary d-inline-block" style="width: 220px;" onchange="sinifDegistir()">
+            <option value="0" selected="@(ViewBag.SinifDuzeyiId == 0)">Tümü (Tüm Sınıflar)</option>
+            <option value="1" selected="@(ViewBag.SinifDuzeyiId == 1)">1. Sınıf</option>
+            <option value="2" selected="@(ViewBag.SinifDuzeyiId == 2)">2. Sınıf</option>
+            <option value="3" selected="@(ViewBag.SinifDuzeyiId == 3)">3. Sınıf</option>
+            <option value="4" selected="@(ViewBag.SinifDuzeyiId == 4)">4. Sınıf</option>
+        </select>
+    </div>
+
+    <div class="table-responsive shadow-lg" style="border-radius: 12px; border: 1px solid #444; background-color: #2a2424;">
+        <table class="table table-bordered border-secondary text-center align-middle m-0" style="color: #eee; table-layout: fixed;">
+            <thead>
+                <tr style="background-color: #333; color: white;">
+                    <th style="width: 100px;">Saat</th>
+                    @for (int i = 1; i <= 5; i++)
+                    {
+                        <th>@gunler[i]</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (int saat = 1; saat <= 8; saat++)
+                {
+                    <tr>
+                        <td class="fw-bold" style="background-color: rgba(255,255,255,0.05);">@saatler[saat]</td>
+                        @for (int gun = 1; gun <= 5; gun++)
+                        {
+                            var dersler = Model.Where(x => x.Gun == gun && x.Saat == saat && (seciliSinif == 0 || x.SinifDuzeyiId == seciliSinif)).ToList();
+                            <td class="hucre" data-gun="@gun" data-saat="@saat" style="height: 80px; padding: 5px; vertical-align: top;">
+                                @if (dersler.Any())
+                                {
+                                    foreach (var ders in dersler)
+                                    {
+                                        <div class="ders-kutu p-2 mb-1 rounded"
+                                             draggable="true"
+                                             data-ders-programi-id="@ders.DersProgramiId"
+                                             data-sinif-id="@ders.SinifId"
+                                             style="background-color: rgba(181, 37, 37, 0.15); border-left: 3px solid var(--accent-red); text-align: left; cursor: move;">
+                                            <div class="fw-bold" style="font-size: 0.85rem; color: #ff6b6b;">@ders.DersKodu</div>
+                                            <div style="font-size: 0.75rem; color: #ccc;">@ders.DersAdi</div>
+                                            <div style="font-size: 0.7rem; color: #aaa;"><i class="bi bi-person-fill"></i> @ders.HocaAdi</div>
+                                            <div style="font-size: 0.7rem; color: #888;"><i class="bi bi-geo-alt-fill"></i> @ders.SinifAdi</div>
+                                        </div>
+                                    }
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+        <button class="btn btn-success" onclick="kaydet()">Kaydet</button>
+        <button class="btn btn-outline-light" onclick="window.print()">PDF Olarak Yazdır</button>
+        <a asp-action="ViewSchedule" asp-route-bolumId="@ViewBag.BolumId" asp-route-donemId="@ViewBag.DonemId" asp-route-sinifDuzeyiId="@ViewBag.SinifDuzeyiId" class="btn btn-outline-light">Geri Dön</a>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let dragged = null;
+        let degisiklikler = [];
+
+        document.querySelectorAll('.ders-kutu').forEach(el => {
+            el.addEventListener('dragstart', e => {
+                dragged = e.target;
+                e.dataTransfer.effectAllowed = 'move';
+            });
+        });
+
+        document.querySelectorAll('.hucre').forEach(el => {
+            el.addEventListener('dragover', e => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+            });
+
+            el.addEventListener('drop', e => {
+                e.preventDefault();
+                if (!dragged) return;
+
+                const dersProgramiId = parseInt(dragged.getAttribute('data-ders-programi-id'));
+                const yeniGun = parseInt(el.getAttribute('data-gun'));
+                const yeniSaat = parseInt(el.getAttribute('data-saat'));
+                const yeniSinifId = parseInt(dragged.getAttribute('data-sinif-id'));
+
+                                fetch('/Schedule/CheckConflict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ DersProgramiId: dersProgramiId, YeniGun: yeniGun, YeniSaat: yeniSaat, YeniSinifId: yeniSinifId })
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                el.appendChild(dragged);
+                degisiklikler.push({ DersProgramiId: dersProgramiId, YeniGun: yeniGun, YeniSaat: yeniSaat, YeniSinifId: yeniSinifId });
+            } else {
+                alert(res.conflicts.join('\n'));
+            }
+            dragged = null;
+        });
+            });
+        });
+
+        function kaydet() {
+            if (degisiklikler.length === 0) {
+                alert("Hiç değişiklik yapılmadı.");
+                return;
+            }
+            fetch('/Schedule/SaveScheduleChanges', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(degisiklikler)
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.success) {
+                    alert("Değişiklikler kaydedildi!");
+                    degisiklikler = [];
+                    location.reload();
+                } else {
+                    alert("Hata: " + res.message);
+                }
+            });
+        }
+
+        function sinifDegistir() {
+            var secilenSinif = document.getElementById("ddlSinifDuzeyi").value;
+            window.location.href = `/Schedule/EditSchedule?bolumId=@ViewBag.BolumId&donemId=@ViewBag.DonemId&sinifDuzeyiId=` + secilenSinif;
+        }
+    </script>
+}

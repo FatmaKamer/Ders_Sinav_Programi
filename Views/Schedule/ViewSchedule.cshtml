@@ -18,10 +18,10 @@
 
     var sinifRenkleri = new Dictionary<int, string>
     {
-        { 1, "#3498db" }, // Mavi
-        { 2, "#2ecc71" }, // Yeşil
-        { 3, "#f39c12" }, // Turuncu
-        { 4, "#9b59b6" }  // Mor
+        { 1, "#3498db" },
+        { 2, "#2ecc71" },
+        { 3, "#f39c12" },
+        { 4, "#9b59b6" }
     };
 }
 
@@ -37,7 +37,6 @@
 
     @if (ViewBag.SinifDuzeyiId == 0)
     {
-        // ===== TÜM SINIFLAR: TEK TABLO, PDF DÜZENİ =====
         <div class="table-responsive shadow-lg" style="border-radius: 12px; border: 1px solid #444; background-color: #2a2424;">
             <table class="table table-bordered border-secondary text-center align-middle m-0" style="color: #eee; table-layout: fixed;">
                 <thead>
@@ -92,7 +91,6 @@
     }
     else
     {
-        // ===== TEK SINIF: eski görünüm (gün × saat) =====
         <div class="table-responsive shadow-lg" style="border-radius: 12px; border: 1px solid #444; background-color: #2a2424;">
             <table class="table table-bordered border-secondary text-center align-middle m-0" style="color: #eee; table-layout: fixed;">
                 <thead>
@@ -135,6 +133,7 @@
     }
 
     <div class="mt-4">
+        <a asp-action="EditSchedule" asp-route-bolumId="@ViewBag.BolumId" asp-route-donemId="@ViewBag.DonemId" asp-route-sinifDuzeyiId="@ViewBag.SinifDuzeyiId" class="btn btn-warning">Programı Düzenle</a>
         <a asp-action="Generate" class="btn btn-outline-light">Geri Dön</a>
     </div>
 </div>
